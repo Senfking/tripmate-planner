@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { ExpenseRow, SplitRow, MemberProfile } from "@/hooks/useExpenses";
 import { useLineItemClaims } from "@/hooks/useLineItemClaims";
-import { convertAmount, formatCurrency, Rates } from "@/lib/settlementCalc";
+import { convertAmount, formatCurrency, Rates, fxSnapshotOf } from "@/lib/settlementCalc";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -213,7 +213,7 @@ function ExpandedDetail({
             const member = members.find((m) => m.userId === s.user_id);
             const isDifferent = expense.currency !== settlementCurrency;
             const converted = isDifferent
-              ? convertAmount(s.share_amount, expense.currency, settlementCurrency, baseCurrency, rates, { fx_rate: expense.fx_rate, fx_base: expense.fx_base })
+              ? convertAmount(s.share_amount, expense.currency, settlementCurrency, baseCurrency, rates, fxSnapshotOf(expense))
               : s.share_amount;
             return (
               <div key={s.id} className="flex items-center justify-between text-xs">

@@ -51,6 +51,8 @@ export interface ExpenseRow {
   /** FX snapshot at insert/edit time. Null on legacy rows pre-backfill. */
   fx_rate: number | null;
   fx_base: string | null;
+  settle_rate?: number | null;
+  settle_currency?: string | null;
   /** How splits were derived. Source of truth — read this column instead of inferring. */
   split_type: SplitType;
   created_at: string;

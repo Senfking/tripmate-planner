@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ExpenseRow, SplitRow, MemberProfile } from "@/hooks/useExpenses";
-import { convertAmount, formatCurrency, Rates } from "@/lib/settlementCalc";
+import { convertAmount, formatCurrency, Rates, fxSnapshotOf } from "@/lib/settlementCalc";
 import { format } from "date-fns";
 import { ChevronRight } from "lucide-react";
 import { ResponsiveModal } from "@/components/ui/ResponsiveModal";
@@ -49,7 +49,7 @@ export function BalanceAuditSheet({
 
     for (const exp of expenses) {
       const dateStr = format(new Date(exp.incurred_on), "MMM d");
-      const snapshot = { fx_rate: exp.fx_rate, fx_base: exp.fx_base };
+      const snapshot = fxSnapshotOf(exp);
 
       if (exp.payer_id === userId) {
         const converted = convertAmount(exp.amount, exp.currency, settlementCurrency, settlementCurrency, rates, snapshot);

@@ -747,6 +747,8 @@ export type Database = {
           title: string
           trip_id: string
           updated_at: string
+          settle_currency: string | null
+          settle_rate: number | null
         }
         ComputedFields: never
         Insert: {
@@ -766,6 +768,8 @@ export type Database = {
           title: string
           trip_id: string
           updated_at?: string
+          settle_currency?: string | null
+          settle_rate?: number | null
         }
         Update: {
           amount?: number
@@ -784,6 +788,8 @@ export type Database = {
           title?: string
           trip_id?: string
           updated_at?: string
+          settle_currency?: string | null
+          settle_rate?: number | null
         }
         Relationships: [
           {

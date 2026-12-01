@@ -5,7 +5,7 @@ import { trackEvent } from "@/lib/analytics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useExpenses, ExpenseRow } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
-import { calcNetBalances, calcSettlements, convertAmount, formatCurrency } from "@/lib/settlementCalc";
+import { calcNetBalances, calcSettlements, convertAmount, formatCurrency, fxSnapshotOf } from "@/lib/settlementCalc";
 import { SettlementCurrencyPicker } from "./SettlementCurrencyPicker";
 import { BalancesSummary } from "./BalancesSummary";
 import { SettleUpSection, SettlementProgress } from "./SettleUpSection";
@@ -224,13 +224,13 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
     const totalPaid = nonSettlement
       .filter((e) => e.payer_id === user?.id)
       .reduce((sum, e) => {
-        const converted = convertAmount(e.amount, e.currency, settlementCurrency, settlementCurrency, rates, { fx_rate: e.fx_rate, fx_base: e.fx_base });
+        const converted = convertAmount(e.amount, e.currency, settlementCurrency, settlementCurrency, rates, fxSnapshotOf(e));
         return sum + (converted ?? 0);
       }, 0);
     const myShare = nonSettlement.reduce((sum, e) => {
       const mySplit = splits.find((s) => s.expense_id === e.id && s.user_id === user?.id);
       if (!mySplit) return sum;
-      const converted = convertAmount(mySplit.share_amount, e.currency, settlementCurrency, settlementCurrency, rates, { fx_rate: e.fx_rate, fx_base: e.fx_base });
+      const converted = convertAmount(mySplit.share_amount, e.currency, settlementCurrency, settlementCurrency, rates, fxSnapshotOf(e));
       return sum + (converted ?? 0);
     }, 0);
     return { totalPaid, myShare };
@@ -277,7 +277,7 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
     for (const exp of expenses) {
       if (exp.category === "settlement") continue;
       count++;
-      const converted = convertAmount(exp.amount, exp.currency, settlementCurrency, settlementCurrency, rates, { fx_rate: exp.fx_rate, fx_base: exp.fx_base });
+      const converted = convertAmount(exp.amount, exp.currency, settlementCurrency, settlementCurrency, rates, fxSnapshotOf(exp));
       if (converted != null) total += converted;
       // else: rates unavailable for this currency - skip from total
     }

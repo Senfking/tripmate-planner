@@ -8,6 +8,26 @@ export type Rates = Record<string, number>;
 export interface FxSnapshot {
   fx_rate: number | null;
   fx_base: string | null;
+  /** Frozen leg 2: 1 fx_base = settle_rate settle_currency, at the expense's
+   *  rate date. Stamped by the expenses_stamp_fx DB trigger. */
+  settle_rate?: number | null;
+  settle_currency?: string | null;
+}
+
+/** Build the FX snapshot from an expense row (numeric columns may arrive as strings). */
+export function fxSnapshotOf(e: {
+  fx_rate?: number | string | null;
+  fx_base?: string | null;
+  settle_rate?: number | string | null;
+  settle_currency?: string | null;
+}): FxSnapshot {
+  const num = (v: number | string | null | undefined) => (v == null || v === "" ? null : Number(v));
+  return {
+    fx_rate: num(e.fx_rate),
+    fx_base: e.fx_base ?? null,
+    settle_rate: num(e.settle_rate),
+    settle_currency: e.settle_currency ?? null,
+  };
 }
 
 /** Convert amount from `from` currency to `to` currency.
@@ -40,7 +60,15 @@ export function convertAmount(
 
     if (to === snapBase) return inFxBase;
 
-    // Leg 2: fx_base -> to via live rates.
+    // Leg 2 frozen: the expense was stamped with the fx_base -> `to` rate of
+    // its own date. Using it keeps past (and settled) balances fixed.
+    const settleRate = snapshot?.settle_rate;
+    if (settleRate != null && settleRate > 0 && snapshot?.settle_currency === to) {
+      return inFxBase * settleRate;
+    }
+
+    // Leg 2 fallback: fx_base -> to via live rates (expense not stamped for
+    // this currency, e.g. a view converting into a non-settlement currency).
     const toRate = to === baseCurrency ? 1 : rates[to];
     const fxBaseRate = snapBase === baseCurrency ? 1 : rates[snapBase];
     if (toRate == null || fxBaseRate == null || fxBaseRate <= 0) return null;
@@ -77,6 +105,8 @@ export interface ExpenseWithSplits {
   /** FX rate snapshot at insert/edit time. Null on legacy rows -> live fallback. */
   fx_rate?: number | null;
   fx_base?: string | null;
+  settle_rate?: number | null;
+  settle_currency?: string | null;
   splits: { user_id: string; share_amount: number }[];
 }
 
@@ -93,7 +123,7 @@ export function calcNetBalances(
   let excludedCount = 0;
 
   for (const exp of expenses) {
-    const snapshot: FxSnapshot = { fx_rate: exp.fx_rate ?? null, fx_base: exp.fx_base ?? null };
+    const snapshot: FxSnapshot = fxSnapshotOf(exp);
     const payerAmount = convertAmount(exp.amount, exp.currency, settlementCurrency, baseCurrency, rates, snapshot);
     if (payerAmount == null) {
       // Cannot convert - skip this expense entirely
