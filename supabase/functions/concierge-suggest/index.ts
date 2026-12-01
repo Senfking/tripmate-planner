@@ -17,6 +17,7 @@ import {
   userGenerationsInLastHour,
 } from "../_shared/places/cache.ts";
 import { mirrorPlacePhoto } from "../_shared/places/photoMirror.ts";
+import { chatCompletionsFetch } from "../_shared/aiGateway.ts";
 
 const DEFAULT_RATE_LIMIT_PER_HOUR = 5;
 const DEFAULT_PLACES_DAILY_BUDGET_USD = 50;
@@ -2340,9 +2341,7 @@ Suggest DIFFERENT venues and events only.`;
       max_tokens: 2048,
     };
 
-    const aiRes = await fetch(
-      "https://ai.gateway.lovable.dev/v1/chat/completions",
-      {
+    const aiRes = await chatCompletionsFetch({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
