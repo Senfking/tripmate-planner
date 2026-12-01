@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookingVisual, hasBookingVisual } from "./BookingVisual";
+import { BookingVisual, bookingTitle, hasBookingVisual } from "./BookingVisual";
 import { Plane, Hotel, Compass, Car, Shield, HeartPulse, Link2, File, Trash2, ExternalLink, MapPin, Calendar, Clock, Hash, Users, ChevronDown, Sparkles, Download, Maximize2, StickyNote, Pencil, Check, X, CreditCard, Info, WifiOff, Lock, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { format, parseISO, isValid, isBefore } from "date-fns";
@@ -101,7 +101,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   const addedBy = attachment.profiles?.display_name || "Unknown";
   const timeAgo = formatDistanceToNow(new Date(attachment.created_at), { addSuffix: true });
 
-  const rawTitle = attachment.og_title || cleanTitle(attachment.title);
+  const rawTitle = attachment.og_title || cleanTitle(bookingTitle(attachment.title, attachment.booking_data as Record<string, unknown> | null));
   const displayTitle = decodeHtml(rawTitle);
   const rawDesc = attachment.og_description;
   const displayDesc = rawDesc ? decodeHtml(rawDesc) : null;

@@ -180,3 +180,27 @@ drop trigger if exists trg_trips_restamp_settle_rate on public.trips;
 create trigger trg_trips_restamp_settle_rate
   after update of settlement_currency on public.trips
   for each row execute function public.trips_restamp_settle_rate();
+
+-- 7. One-off backfill (applied 2026-12-01, before trg_expenses_stamp_fx was
+--    created so stored leg-1 rates were NOT restated).
+--    Leg 2 for expenses dated on/before a trip's latest settlement uses the
+--    settlement-day rate, which reproduces the balances the group actually
+--    settled on; all other expenses use their own rate date.
+--
+-- with last_settle as (select trip_id, max(incurred_on) d from expenses
+--                      where category = 'settlement' group by trip_id)
+-- update public.expenses e
+-- set settle_currency = upper(t.settlement_currency),
+--     settle_rate = public.fx_per_eur(t.settlement_currency,
+--       case when ls.d is not null and least(e.incurred_on, e.created_at::date) <= ls.d
+--            then ls.d else least(e.incurred_on, e.created_at::date) end)
+-- from public.trips t left join last_settle ls on ls.trip_id = t.id
+-- where t.id = e.trip_id;
+--
+-- update public.expenses set fx_rate = 1, fx_base = 'EUR'
+--   where fx_rate is null and currency = 'EUR';
+-- update public.expenses set category = 'food' where category = 'food & drink';
+--
+-- drop trigger if exists trg_expenses_stamp_fx on public.expenses;
+-- create trigger trg_expenses_stamp_fx before insert or update on public.expenses
+--   for each row execute function public.expenses_stamp_fx();
