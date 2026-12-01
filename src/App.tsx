@@ -151,7 +151,9 @@ const queryClient = new QueryClient({
 });
 
 // localStorage persister — survives reloads and offline cold starts.
-// Bumping `buster` invalidates all stored entries on app upgrade.
+// `buster` is the build timestamp, so every deploy discards entries written by
+// an older build. Without this, a query whose result shape changed between
+// releases rehydrates stale data into new code and can crash the page.
 const persister = createSyncStoragePersister({
   storage: typeof window !== "undefined" ? window.localStorage : undefined,
   key: "junto-rq-cache-v1",
@@ -320,7 +322,7 @@ const App = () => (
       persistOptions={{
         persister,
         maxAge: 1000 * 60 * 60 * 24, // 24h
-        buster: "v2",
+        buster: `build-${__BUILD_TS__}`,
         dehydrateOptions: {
           // Don't persist failed/empty queries — they'd just rehydrate to nothing.
           shouldDehydrateQuery: (query) =>
