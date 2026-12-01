@@ -4,7 +4,7 @@ export type ExpenseCategoryMeta = {
   value: string;
   label: string;
   icon: LucideIcon;
-  /** Solid colour for bars and dots. */
+  /** Category colour (kept for reference; charts use CATEGORY_SCALE by rank). */
   color: string;
   /** Soft background for icon chips. */
   soft: string;
@@ -30,3 +30,6 @@ export function categoryMeta(value: string | null | undefined): ExpenseCategoryM
   if (v.includes("hotel") || v.includes("stay") || v.includes("lodg")) return BY_VALUE.get("accommodation")!;
   return BY_VALUE.get("other")!;
 }
+
+/** Single-hue scale for charts: biggest category darkest. Keeps analytics calm. */
+export const CATEGORY_SCALE = ["#0F766E", "#14B8A6", "#5EEAD4", "#94A3B8", "#CBD5E1", "#E2E8F0"];

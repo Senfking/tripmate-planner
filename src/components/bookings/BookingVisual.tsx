@@ -41,25 +41,25 @@ function FlightVisual({ data }: { data: Record<string, unknown> }) {
   const arr = str(data.arrival_time);
   const ref = str(data.booking_reference);
   return (
-    <div className="mt-2.5 rounded-xl bg-sky-50/70 p-3 ring-1 ring-sky-100 dark:bg-sky-950/20 dark:ring-sky-900/40">
+    <div className="mt-2.5 rounded-xl bg-muted/50 p-3 ring-1 ring-border">
       <div className="flex items-center gap-2">
         <div className="min-w-0">
           <p className="text-[22px] font-bold leading-none tracking-tight text-foreground">{from?.code ?? "—"}</p>
           <p className="mt-1 truncate text-[11px] text-muted-foreground">{from?.city ?? ""}</p>
         </div>
         <div className="relative flex flex-1 items-center px-1">
-          <span className="h-px flex-1 border-t border-dashed border-sky-300" />
-          <span className="mx-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-sky-500 text-white shadow-sm">
+          <span className="h-px flex-1 border-t border-dashed border-muted-foreground/30" />
+          <span className="mx-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background">
             <Plane className="h-3.5 w-3.5 rotate-45" />
           </span>
-          <span className="h-px flex-1 border-t border-dashed border-sky-300" />
+          <span className="h-px flex-1 border-t border-dashed border-muted-foreground/30" />
         </div>
         <div className="min-w-0 text-right">
           <p className="text-[22px] font-bold leading-none tracking-tight text-foreground">{to?.code ?? "—"}</p>
           <p className="mt-1 truncate text-[11px] text-muted-foreground">{to?.city ?? ""}</p>
         </div>
       </div>
-      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-sky-100 pt-2 text-[11px] dark:border-sky-900/40">
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px]">
         <span className="font-medium text-foreground">
           {date ? format(date, "EEE d MMM") : "Date not set"}
           {(dep || arr) && <span className="text-muted-foreground"> · {dep ?? "?"}{arr ? ` → ${arr}` : ""}</span>}
@@ -72,11 +72,8 @@ function FlightVisual({ data }: { data: Record<string, unknown> }) {
 
 function DateBlock({ d, label, tone }: { d: Date; label: string; tone: "amber" | "emerald" }) {
   return (
-    <div className={cn(
-      "w-[3.75rem] shrink-0 overflow-hidden rounded-lg bg-background text-center ring-1",
-      tone === "amber" ? "ring-amber-200" : "ring-emerald-200",
-    )}>
-      <p className={cn("py-0.5 text-[9px] font-bold uppercase tracking-wider text-white", tone === "amber" ? "bg-amber-500" : "bg-emerald-500")}>
+    <div className="w-[3.75rem] shrink-0 overflow-hidden rounded-lg bg-background text-center ring-1 ring-border" data-tone={tone}>
+      <p className="bg-foreground py-0.5 text-[9px] font-semibold uppercase tracking-wider text-background">
         {format(d, "MMM")}
       </p>
       <p className="pt-0.5 text-[18px] font-bold leading-tight text-foreground">{format(d, "d")}</p>
@@ -105,7 +102,7 @@ function StayVisual({ data, kind }: { data: Record<string, unknown>; kind: "hote
         <>
           <div className="flex flex-1 flex-col items-center">
             <span className="text-[10px] font-semibold text-muted-foreground">{span}</span>
-            <span className={cn("mt-1 h-px w-full", tone === "amber" ? "bg-amber-200" : "bg-emerald-200")} />
+            <span className="mt-1 h-px w-full bg-border" />
           </div>
           <DateBlock d={end} label={kind === "hotel" ? "Out" : "To"} tone={tone} />
         </>

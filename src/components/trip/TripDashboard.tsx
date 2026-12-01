@@ -186,7 +186,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
   const STORAGE_KEY = `dashboard-order-${tripId}`;
   // "timeline" replaced the old "flights" card and absorbs the Bookings tile;
   // stale ids in saved orders are dropped by the merge below.
-  const DEFAULT_ORDER = ["timeline", "expenses", "ai-hero", "decisions", "travellers", "itinerary", "packing"];
+  const DEFAULT_ORDER = ["expenses", "timeline", "ai-hero", "decisions", "travellers", "itinerary", "packing"];
 
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
@@ -581,43 +581,14 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         return (
           <button
             onClick={handleClick}
-            className="group relative w-full text-left overflow-hidden transition-all active:scale-[0.99]"
-            style={{
-              background: "linear-gradient(135deg, #0f766e 0%, #0D9488 55%, #0891b2 100%)",
-              borderRadius: 18,
-              boxShadow: "0 8px 28px -8px rgba(13,148,136,0.45), 0 2px 6px rgba(13,148,136,0.18)",
-            }}
+            className="group relative w-full overflow-hidden rounded-2xl border border-border bg-card text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-all active:scale-[0.99]"
           >
-            {/* Soft radial highlight */}
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(120% 80% at 100% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 55%)",
-              }}
-            />
-            {/* Subtle grain */}
-            <div
-              className="absolute inset-0 pointer-events-none opacity-[0.06] mix-blend-overlay"
-              style={{
-                backgroundImage:
-                  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
-              }}
-            />
-            {/* Decorative orb */}
-            <div
-              className="absolute -right-10 -bottom-10 w-40 h-40 rounded-full pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%)",
-              }}
-            />
 
             <div className="relative p-3.5">
               {/* Header — only show day counter when live */}
               {isLiveWithPlan && dayOfTrip > 0 && totalTripDays > 0 && (
                 <div className="flex items-center justify-end mb-2">
-                  <span className="text-white/75 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
+                  <span className="text-muted-foreground text-[10.5px] font-semibold uppercase tracking-[0.12em]">
                     Day {dayOfTrip}/{totalTripDays}
                   </span>
                 </div>
@@ -627,44 +598,49 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               {isLiveWithPlan ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-white/65 text-[10px] font-semibold uppercase tracking-[0.14em] mb-0.5">
+                    <p className="text-muted-foreground text-[10px] font-semibold uppercase tracking-[0.14em] mb-0.5">
                       Today
                     </p>
-                    <p className="text-white font-semibold text-[15px] leading-snug line-clamp-2">
+                    <p className="text-foreground font-semibold text-[15px] leading-snug line-clamp-2">
                       {todayActivities.length > 0
                         ? todayActivities.join(" · ")
                         : "Free day — explore at your pace"}
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-white/40 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground/60 shrink-0" />
                 </div>
               ) : isUpcomingWithPlan ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-white font-medium text-[13.5px] leading-tight tracking-tight">
+                    <p className="text-foreground font-medium text-[13.5px] leading-tight tracking-tight">
                       Your trip plan is ready
                     </p>
                     {planStats && (
-                      <p className="text-white/75 text-[12px] mt-1 font-medium">
-                        <span className="text-white font-bold tabular-nums">{planStats.activities}</span> activities planned
+                      <p className="text-muted-foreground text-[12px] mt-1 font-medium">
+                        <span className="text-foreground font-bold tabular-nums">{planStats.activities}</span> activities planned
                       </p>
                     )}
                   </div>
-                  <ChevronRight className="h-4 w-4 text-white/40 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground/60 shrink-0" />
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-white font-semibold text-[15px] leading-tight tracking-tight">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border">
+                      <Sparkles className="h-4 w-4 text-[#0D9488]" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0">
+                    <p className="text-foreground font-semibold text-[15px] leading-tight tracking-tight">
                       Plan this trip with AI
                     </p>
-                    <p className="text-white/75 text-[12px] mt-0.5 leading-snug">
+                    <p className="text-muted-foreground text-[12px] mt-0.5 leading-snug">
                       Full itinerary in seconds.
                     </p>
+                    </div>
                   </div>
                   <span
                     className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11.5px] font-semibold"
-                    style={{ background: "rgba(255,255,255,0.95)", color: "#0f766e" }}
+                    style={{ background: "#0D9488", color: "#fff" }}
                   >
                     <Sparkles className="h-3 w-3" />
                     Generate
@@ -676,9 +652,9 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               {(groupActivity?.comments ?? 0) + (groupActivity?.ideas ?? 0) > 0 && (
                 <div
                   className="relative mt-3 pt-3 flex items-center gap-2 flex-wrap"
-                  style={{ borderTop: "1px solid rgba(255,255,255,0.18)" }}
+                  style={{ borderTop: "1px solid hsl(var(--border))" }}
                 >
-                  <span className="flex items-center gap-1.5 text-white/85 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
+                  <span className="flex items-center gap-1.5 text-muted-foreground text-[10.5px] font-semibold uppercase tracking-[0.12em]">
                     <span className="relative flex h-1.5 w-1.5">
                       <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75 animate-ping" />
                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-300" />
@@ -687,16 +663,16 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
                   </span>
                   {(groupActivity?.comments ?? 0) > 0 && (
                     <span
-                      className="px-2 py-0.5 rounded-full text-white text-[10.5px] font-semibold"
-                      style={{ background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.22)" }}
+                      className="px-2 py-0.5 rounded-full text-foreground text-[10.5px] font-semibold"
+                      style={{ background: "hsl(var(--muted))" }}
                     >
                       💬 {groupActivity!.comments} {groupActivity!.comments === 1 ? "comment" : "comments"}
                     </span>
                   )}
                   {(groupActivity?.ideas ?? 0) > 0 && (
                     <span
-                      className="px-2 py-0.5 rounded-full text-white text-[10.5px] font-semibold"
-                      style={{ background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.22)" }}
+                      className="px-2 py-0.5 rounded-full text-foreground text-[10.5px] font-semibold"
+                      style={{ background: "hsl(var(--muted))" }}
                     >
                       💡 {groupActivity!.ideas} {groupActivity!.ideas === 1 ? "idea" : "ideas"}
                     </span>
@@ -798,21 +774,21 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
           return (
             <button
               onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-3 text-left transition-transform active:scale-[0.99] dark:from-amber-950/30 dark:to-orange-950/20 dark:border-amber-900"
+              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
             >
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
-                <Vote className="h-[18px] w-[18px]" />
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-amber-600 ring-1 ring-amber-200">
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border">
+                <Vote className="h-4 w-4 text-foreground" strokeWidth={1.75} />
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
                   {pendingVoteCount}
                 </span>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-amber-900 dark:text-amber-200">Your vote is needed</span>
-                <span className="block text-[12px] text-amber-700/80 dark:text-amber-300/80">
+                <span className="block text-[14px] font-semibold text-foreground">Your vote is needed</span>
+                <span className="block text-[12px] text-muted-foreground">
                   {pendingVoteCount} open decision{pendingVoteCount === 1 ? "" : "s"} for the group
                 </span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-amber-500" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </button>
           );
         }

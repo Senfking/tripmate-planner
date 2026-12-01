@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useExpenses, ExpenseRow } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { calcNetBalances, calcSettlements, convertAmount, formatCurrency, fxSnapshotOf } from "@/lib/settlementCalc";
-import { categoryMeta } from "@/lib/expenseCategories";
+import { categoryMeta, CATEGORY_SCALE } from "@/lib/expenseCategories";
 import { SettlementCurrencyPicker } from "./SettlementCurrencyPicker";
 import { BalancesSummary } from "./BalancesSummary";
 import { SettleUpSection, SettlementProgress } from "./SettleUpSection";
@@ -784,19 +784,19 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
             </div>
             {categoryTotals.parts.length > 0 && categoryTotals.sum > 0 && (
               <div className="px-4 pb-3">
-                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
                   {categoryTotals.parts.map((p, i) => (
                     <span
                       key={p.meta.value}
                       className="rx-grow h-full origin-left"
-                      style={{ width: `${p.pct * 100}%`, backgroundColor: p.meta.color, animationDelay: `${i * 80}ms` }}
+                      style={{ width: `${p.pct * 100}%`, backgroundColor: CATEGORY_SCALE[Math.min(i, CATEGORY_SCALE.length - 1)], animationDelay: `${i * 80}ms` }}
                     />
                   ))}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                  {categoryTotals.parts.slice(0, 4).map((p) => (
+                  {categoryTotals.parts.slice(0, 4).map((p, i) => (
                     <span key={p.meta.value} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.meta.color }} />
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_SCALE[Math.min(i, CATEGORY_SCALE.length - 1)] }} />
                       {p.meta.label}
                       <span className="font-semibold text-foreground tabular-nums">{Math.round(p.pct * 100)}%</span>
                     </span>
