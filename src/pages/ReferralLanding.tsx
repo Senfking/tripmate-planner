@@ -435,7 +435,7 @@ export default function ReferralLanding() {
         className="absolute inset-0 z-[1]"
         style={{
           background:
-            "linear-gradient(to bottom, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0.85) 78%, rgba(0,0,0,0.96) 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0.85) 78%, rgba(0,0,0,0.96) 100%)",
         }}
       />
 
@@ -447,13 +447,12 @@ export default function ReferralLanding() {
           style={{
             paddingTop: "calc(env(safe-area-inset-top, 0px) + 18px)",
             paddingBottom: 24,
-            background: "linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 60%, rgba(0,0,0,0) 100%)",
           }}
         >
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="text-[19px] font-extrabold tracking-[0.32em] uppercase text-white/80 hover:text-white transition-colors"
+            className="text-[19px] font-extrabold tracking-[0.32em] uppercase text-white/90 hover:text-white transition-colors drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]"
             aria-label="Junto home"
           >
             Junto
