@@ -52,6 +52,8 @@ interface Props {
   /** Trip dates (YYYY-MM-DD) help the scanner resolve year-less receipt dates. */
   tripStartDate?: string | null;
   tripEndDate?: string | null;
+  /** Receipt captured before opening; scanned automatically on open. */
+  initialReceipt?: File | null;
   members: MemberProfile[];
   settlementCurrency: string;
   itineraryItems: { id: string; title: string; day_date: string }[];
@@ -100,7 +102,7 @@ interface ExpenseFormDraft {
 const DRAFT_TTL_MS = 10 * 60 * 1000;
 
 export function ExpenseFormModal({
-  open, onOpenChange, tripId, tripStartDate, tripEndDate, members, settlementCurrency,
+  open, onOpenChange, tripId, tripStartDate, tripEndDate, initialReceipt, members, settlementCurrency,
   itineraryItems, usedCurrencies = [], editingExpense, editingSplits, onSave,
 }: Props) {
   const isMobile = useIsMobile();
@@ -491,11 +493,25 @@ export function ExpenseFormModal({
     if (splitMode === "byItem") setSplitMode("equal");
   };
 
-  const handleScanReceipt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleScanReceipt = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
     // Reset input so the same file can be re-selected
     e.target.value = "";
-    if (!picked) return;
+    if (picked) void processReceiptFile(picked);
+  };
+
+  // A photo captured before the sheet opened (dashboard "Scan receipt"
+  // shortcut) is scanned as soon as the sheet is open. Keyed on the File
+  // object so each new capture scans exactly once.
+  const scannedInitialRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!open || !initialReceipt || scannedInitialRef.current === initialReceipt) return;
+    scannedInitialRef.current = initialReceipt;
+    void processReceiptFile(initialReceipt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialReceipt]);
+
+  const processReceiptFile = async (picked: File) => {
 
     setScanning(true);
     setScanSummary(null);

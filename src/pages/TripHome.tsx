@@ -663,8 +663,6 @@ export default function TripHome() {
           className="absolute inset-0 w-full h-full object-cover"
           onError={(e) => { e.currentTarget.src = DEFAULT_TRIP_PHOTO; }}
         />
-        {/* Top gradient — keeps nav buttons readable on light photos */}
-        <div className="absolute inset-x-0 top-0 h-24" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.45), transparent)" }} />
         {/* Bottom gradient — strong, tall fade so the overlaid title is always legible */}
         <div className="absolute inset-x-0 bottom-0 h-3/4 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.7) 25%, rgba(0,0,0,0.35) 55%, transparent 100%)" }} />
 

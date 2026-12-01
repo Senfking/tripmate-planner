@@ -1,20 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect, Component, type ReactNode } from "react";
-import decisionsCardJpg from "@/assets/decisions-card.jpg";
-import decisionsCardWebp from "@/assets/decisions-card.webp";
-import bookingsCardJpg from "@/assets/bookings-card.jpg";
-import bookingsCardWebp from "@/assets/bookings-card.webp";
 
-// Preload + decode card images once per session — kept in the browser image cache
-// so subsequent mounts (route changes, edit-mode toggles, reorders) display instantly.
-if (typeof window !== "undefined") {
-  const supportsWebp = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp");
-  [supportsWebp ? decisionsCardWebp : decisionsCardJpg, supportsWebp ? bookingsCardWebp : bookingsCardJpg].forEach((src) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = src;
-    if ("decode" in img) img.decode().catch(() => { /* ignore */ });
-  });
-}
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,10 +7,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import {
   Sparkles, AlertTriangle, Vote, FileText, Receipt, ChevronRight,
-  Plane, GripVertical, Check, ArrowUpDown,
+  Plane, GripVertical, Check, ArrowUpDown, Camera, Plus,
 } from "lucide-react";
+import { QuickAddExpense } from "@/components/expenses/QuickAddExpense";
 import { DashboardSkeleton } from "./DashboardSkeleton";
-import { calcNetBalances, convertAmount } from "@/lib/settlementCalc";
+import { calcNetBalances, convertAmount, fxSnapshotOf } from "@/lib/settlementCalc";
 import { fetchEurRates, crossCalculateRates } from "@/lib/fetchCrossRates";
 import { SharedItemsSection } from "./SharedItemsSection";
 import { TravellersSection } from "./TravellersSection";
@@ -192,6 +178,19 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+
+  // Quick add-expense from the dashboard. "Scan receipt" opens the camera
+  // straight from the tap (must be a direct user gesture on iOS), then the
+  // sheet opens and scans the captured photo.
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddMounted, setQuickAddMounted] = useState(false);
+  const [quickReceipt, setQuickReceipt] = useState<File | null>(null);
+  const quickScanInputRef = useRef<HTMLInputElement>(null);
+  const openQuickAdd = (receipt: File | null) => {
+    setQuickReceipt(receipt);
+    setQuickAddMounted(true);
+    setQuickAddOpen(true);
+  };
 
   // ─── Sortable section ordering (hooks must be before early returns) ───
   const STORAGE_KEY = `dashboard-order-${tripId}`;
@@ -442,7 +441,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
   const { data: attachments, isLoading: attachmentsLoading } = useQuery({
     queryKey: ["attachments-summary", tripId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("attachments").select("id, type, created_by, booking_data, og_image_url").eq("trip_id", tripId);
+      const { data, error } = await supabase.from("attachments").select("id, type, title, created_at, created_by, booking_data, og_image_url").eq("trip_id", tripId);
       if (error) throw error;
       return data;
     },
@@ -467,7 +466,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ["expenses-summary", tripId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("expenses").select("id, payer_id, amount, currency, category, fx_rate, fx_base, expense_splits(user_id, share_amount)").eq("trip_id", tripId);
+      const { data, error } = await supabase.from("expenses").select("id, payer_id, amount, currency, category, fx_rate, fx_base, settle_rate, settle_currency, expense_splits(user_id, share_amount)").eq("trip_id", tripId);
       if (error) throw error;
       return data;
     },
@@ -521,6 +520,8 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
       id: e.id, payer_id: e.payer_id, amount: Number(e.amount), currency: e.currency, category: e.category,
       fx_rate: e.fx_rate != null ? Number(e.fx_rate) : null,
       fx_base: e.fx_base ?? null,
+      settle_rate: e.settle_rate != null ? Number(e.settle_rate) : null,
+      settle_currency: e.settle_currency ?? null,
       splits: (e.expense_splits ?? []).map((s: any) => ({ user_id: s.user_id, share_amount: Number(s.share_amount) })),
     }));
     const result = calcNetBalances(mapped, settlementCurrency, settlementCurrency, rates ?? {}, {});
@@ -529,7 +530,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
     myBalance = myBal?.balance ?? 0;
     totalSpent = mapped.reduce((sum, e) => {
       if (e.category === "settlement") return sum;
-      const converted = convertAmount(e.amount, e.currency, settlementCurrency, settlementCurrency, rates ?? {}, { fx_rate: e.fx_rate, fx_base: e.fx_base });
+      const converted = convertAmount(e.amount, e.currency, settlementCurrency, settlementCurrency, rates ?? {}, fxSnapshotOf(e));
       return converted != null ? sum + converted : sum;
     }, 0);
   }
@@ -755,12 +756,14 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         const oweTo = balances.filter((b) => b.userId !== userId && b.balance > 0.01);
         const topCreditor = oweTo.length > 0 ? oweTo.sort((a, b) => b.balance - a.balance)[0] : null;
         const creditorName = topCreditor ? members?.find((m) => m.userId === topCreditor.userId)?.displayName : null;
+        const hasExpenses = !!(expenses && expenses.length > 0 && userId);
+        const owe = myBalance < -0.01;
+        const owed = myBalance > 0.01;
+        const expenseCount = (expenses ?? []).filter((e: { category?: string | null }) => e.category !== "settlement").length;
 
         return (
-          <button
-            onClick={() => navigate(`/app/trips/${tripId}/expenses`)}
-            aria-label="Open expenses"
-            className="w-full text-left rounded-2xl overflow-hidden transition-all active:opacity-80 hover:shadow-lg relative"
+          <div
+            className="relative overflow-hidden rounded-2xl"
             style={{
               background: "linear-gradient(150deg, #0f766e 0%, #0D9488 45%, #0891b2 100%)",
               boxShadow: "0 4px 16px rgba(13,148,136,0.25)",
@@ -768,52 +771,58 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
           >
             {/* Glass shine */}
             <div
-              className="absolute inset-0 pointer-events-none"
+              className="pointer-events-none absolute inset-0"
               style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.0) 50%, rgba(255,255,255,0.04) 100%)" }}
             />
 
-            {expenses && expenses.length > 0 && userId ? (
-              <div className="relative p-4 flex items-center gap-3">
-                <div className="flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate(`/app/trips/${tripId}/expenses`)}
+              aria-label="Open expenses"
+              className="relative flex w-full items-center gap-3 p-4 pb-3 text-left transition-opacity active:opacity-80"
+            >
+              {hasExpenses ? (
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em]" style={{
-                    color: myBalance < -0.01 ? "#ff6b6b" : myBalance > 0.01 ? "#2dd4a0" : "rgba(255,255,255,0.5)",
+                    color: owe ? "#fecaca" : owed ? "#6ee7b7" : "rgba(255,255,255,0.6)",
                   }}>
-                    {myBalance < -0.01 ? "You owe" : myBalance > 0.01 ? "You're owed" : "All settled"}
+                    {owe ? (creditorName ? `You owe ${creditorName}` : "You owe") : owed ? "You're owed" : "All settled up"}
                   </p>
-                  <p className="text-[26px] font-extrabold tracking-tight leading-none mt-1 text-white">
+                  <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight text-white tabular-nums">
                     {fmtCurrency(Math.abs(myBalance), settlementCurrency)}
                   </p>
-                  {myBalance < -0.01 && creditorName && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-orange-400/15 px-2 py-0.5 text-[10px] font-semibold text-orange-200">
-                      <span className="h-1.5 w-1.5 rounded-full bg-orange-300" />
-                      to {creditorName}
-                    </span>
-                  )}
-                  {myBalance > 0.01 && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-                      {expenses.length} expense{expenses.length !== 1 ? "s" : ""}
-                    </span>
-                  )}
-                  {Math.abs(myBalance) <= 0.01 && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/60">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
-                      {expenses.length} expense{expenses.length !== 1 ? "s" : ""}
-                    </span>
-                  )}
+                  <p className="mt-2 text-[11px] text-white/70">
+                    Group spent <span className="font-semibold text-white tabular-nums">{fmtCurrency(totalSpent, settlementCurrency)}</span>
+                    {" · "}{expenseCount} expense{expenseCount === 1 ? "" : "s"}
+                  </p>
                 </div>
-                <ChevronRight className="h-4 w-4 text-white/40 shrink-0" />
-              </div>
-            ) : (
-              <div className="relative p-4 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-[14px] text-white">Expenses</p>
-                  <p className="text-[11px] text-white/50 mt-0.5">Track & split costs</p>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-white">Expenses</p>
+                  <p className="mt-0.5 text-[12px] text-white/70">Log what you pay. Junto works out who owes whom.</p>
                 </div>
-                <ChevronRight className="h-4 w-4 text-white/40" />
-              </div>
-            )}
-          </button>
+              )}
+              <ChevronRight className="h-4 w-4 shrink-0 text-white/50" />
+            </button>
+
+            {/* Quick actions — the most-used thing on a trip */}
+            <div className="relative grid grid-cols-2 gap-2 px-4 pb-4">
+              <button
+                type="button"
+                onClick={() => quickScanInputRef.current?.click()}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-white text-[13px] font-semibold text-[#0D9488] shadow-sm transition-transform active:scale-[0.97]"
+              >
+                <Camera className="h-4 w-4" /> Scan receipt
+              </button>
+              <button
+                type="button"
+                onClick={() => openQuickAdd(null)}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-white/15 text-[13px] font-semibold text-white ring-1 ring-inset ring-white/25 transition-transform active:scale-[0.97]"
+              >
+                <Plus className="h-4 w-4" /> Add expense
+              </button>
+            </div>
+          </div>
         );
       }
 
@@ -878,63 +887,56 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         );
       }
 
-      case "decisions":
+      case "decisions": {
+        const pending = decisionsBadge.color === "amber";
+        const statusLabel = decisionsBadge.label === "Not started" ? "Nothing to vote on" : decisionsBadge.label;
         return (
           <button
             onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
-            className="isolate w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-[transform,box-shadow] active:opacity-80 hover:shadow-md"
+            className={`relative flex h-full w-full flex-col rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98] ${
+              pending ? "border-amber-200 bg-amber-50/70" : "border-border bg-card shadow-[0_1px_8px_rgba(15,23,42,0.05)]"
+            }`}
           >
-            <div className="h-[80px] relative overflow-hidden bg-muted">
-              <picture>
-                <source srcSet={decisionsCardWebp} type="image/webp" />
-                <img
-                  src={decisionsCardJpg}
-                  alt=""
-                  width={600}
-                  height={266}
-                  loading="eager"
-                  decoding="sync"
-                  fetchPriority="high"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              </picture>
+            <div className="flex items-center justify-between">
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${pending ? "bg-amber-100" : "bg-[#0D9488]/10"}`}>
+                <Vote className={`h-[18px] w-[18px] ${pending ? "text-amber-600" : "text-[#0D9488]"}`} />
+              </span>
+              {pending && (
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">{pendingVoteCount}</span>
+              )}
             </div>
-            <div className="p-3">
-              <p className="font-semibold text-[14px] text-foreground">Decisions</p>
-              <p className="text-[12px] mt-0.5" style={{ color: decisionsBadge.color === "amber" ? "#D97706" : decisionsBadge.color === "teal" ? "#0D9488" : "#94A3B8" }}>
-                {decisionsBadge.label === "Route confirmed" ? "Route confirmed" : decisionsBadge.label === "Not started" ? "Route pending" : decisionsBadge.label}
-              </p>
-            </div>
+            <p className="mt-3 text-[14px] font-semibold text-foreground">Decisions</p>
+            <p className={`mt-0.5 text-[12px] ${pending ? "font-medium text-amber-700" : decisionsBadge.color === "teal" ? "text-[#0D9488]" : "text-muted-foreground"}`}>
+              {pending ? "Your vote is needed" : statusLabel}
+            </p>
           </button>
         );
+      }
 
-      case "bookings":
+      case "bookings": {
+        const latest = [...(attachments ?? [])]
+          .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))[0];
+        const count = attachments?.length ?? 0;
         return (
           <button
             onClick={() => navigate(`/app/trips/${tripId}/bookings`)}
-            className="isolate w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-[transform,box-shadow] active:opacity-80 hover:shadow-md"
+            className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-3.5 text-left shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98]"
           >
-            <div className="h-[80px] relative overflow-hidden bg-muted">
-              <picture>
-                <source srcSet={bookingsCardWebp} type="image/webp" />
-                <img
-                  src={bookingsCardJpg}
-                  alt=""
-                  width={600}
-                  height={266}
-                  loading="eager"
-                  decoding="sync"
-                  fetchPriority="high"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              </picture>
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10">
+                <FileText className="h-[18px] w-[18px] text-sky-600" />
+              </span>
+              {count > 0 && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{count}</span>
+              )}
             </div>
-            <div className="p-3">
-              <p className="font-semibold text-[14px] text-foreground">Bookings & Docs</p>
-              <p className="text-[12px] text-muted-foreground mt-0.5">{bookingsSummary}</p>
-            </div>
+            <p className="mt-3 text-[14px] font-semibold text-foreground">Bookings & docs</p>
+            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+              {latest?.title ? latest.title : count > 0 ? bookingsSummary : "Add flights, stays, tickets"}
+            </p>
           </button>
         );
+      }
 
       case "itinerary":
         if (!showItinerary) return null;
@@ -1050,6 +1052,30 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
             Done
           </button>
         </div>
+      )}
+
+      {/* Quick add expense (dashboard shortcut) */}
+      <input
+        ref={quickScanInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0] ?? null;
+          e.target.value = "";
+          if (file) openQuickAdd(file);
+        }}
+      />
+      {quickAddMounted && (
+        <QuickAddExpense
+          tripId={tripId}
+          open={quickAddOpen}
+          onOpenChange={(o) => { setQuickAddOpen(o); if (!o) setQuickReceipt(null); }}
+          initialReceipt={quickReceipt}
+          tripStartDate={startDate}
+          tripEndDate={endDate}
+        />
       )}
 
       {/* Concierge Panel — hidden behind CONCIERGE_ENABLED flag for launch */}
