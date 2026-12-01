@@ -8,6 +8,7 @@
 // can't be parsed — the frontend then hides the auto-populate behavior.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { chatCompletionsFetch } from "../_shared/aiGateway.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -85,7 +86,7 @@ async function callAI(
   const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await chatCompletionsFetch({
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,

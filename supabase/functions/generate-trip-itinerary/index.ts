@@ -1,4 +1,4 @@
-import { anthropicCompatFetch } from "../_shared/aiGateway.ts";
+import { anthropicCompatFetch, chatCompletionsFetch } from "../_shared/aiGateway.ts";
 // generate-trip-itinerary — source-of-truth pipeline (Places-first, Claude Haiku ranker)
 //
 // Pipeline (non-alternatives_mode):
@@ -194,7 +194,7 @@ async function callLovableAI(
   userPrompt: string,
   toolSchema: Record<string, unknown>,
 ): Promise<AIResult> {
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const res = await chatCompletionsFetch({
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,

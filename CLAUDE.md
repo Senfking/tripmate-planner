@@ -20,7 +20,7 @@
 - Every new table requires RLS policies defined in the migration file.
 - pg_net http_post requires positional parameters and jsonb body type. Named parameters and text body type fail silently.
 - Use Supabase Realtime subscriptions for collaborative features.
-- Edge Functions deploy through Lovable. Secrets set in Supabase Dashboard UI.
+- Edge Functions deploy through Lovable. The backend is Lovable Cloud (Lovable-managed Supabase): there is no Supabase Dashboard access, so secrets are added through Lovable (ask the Lovable agent to "add a secret" to get the secure form).
 
 ### UI/UX
 - Destructive actions: red color, trash-2 icon, confirmation dialog.
@@ -30,6 +30,7 @@
 - All modals scrollable and usable at 375px viewport width.
 
 ### AI Features
+- All LLM calls go through `supabase/functions/_shared/aiGateway.ts`: `anthropicCompatFetch` (Anthropic-shaped bodies) or `chatCompletionsFetch` (OpenAI-shaped bodies). It routes to Claude when `ANTHROPIC_API_KEY` is set (legacy haiku IDs -> `claude-haiku-5-5`, sonnet/opus -> `claude-sonnet-5-5`) and falls back to the Lovable AI Gateway on any Claude failure. Never call `api.anthropic.com` or the Lovable gateway with raw `fetch`. Don't rely on `temperature` — current Claude models reject it, so the router drops it.
 - System prompts stored as constants, not inline strings.
 - All LLM responses validated against a schema before use.
 - Wrap all AI calls in try/catch with user-facing toast errors.
