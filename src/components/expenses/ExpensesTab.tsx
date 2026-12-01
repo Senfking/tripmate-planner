@@ -43,7 +43,7 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
   const { data: trip } = useQuery({
     queryKey: ["trip", tripId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("trips").select("name, emoji, tentative_start_date, tentative_end_date, trip_code, share_permission").eq("id", tripId).single();
+      const { data, error } = await supabase.from("trips").select("*").eq("id", tripId).single();
       if (error) throw error;
       return data;
     },

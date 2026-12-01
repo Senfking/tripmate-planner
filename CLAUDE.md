@@ -48,6 +48,7 @@
 - Supabase `TOKEN_REFRESHED` fires on every tab focus. Auth handlers must compare `user.id` before calling `setUser`/`setSession`, or downstream consumers will unmount/remount with empty data.
 - Never call `queryClient.invalidateQueries()` without a filter on `TOKEN_REFRESHED` — it flushes every cache entry and forces skeleton flashes across the app. Reserve full invalidation for `SIGNED_IN`.
 - React Query list queries that users see after tab switches should set `placeholderData: keepPreviousData` so transient state resets don't flash skeletons over loaded data.
+- A React Query key must always map to the same data shape. `["trip", tripId]` is shared by TripSection, TripHome, AdminTab, ExpensesTab, TripOnboarding and useTripBuilderDefaults — every one must `select("*")`. A narrower select under a shared key overwrites the cache with a partial row (no `id`), which once broke adding expenses ("trip context is missing"). Tabs inside TripSection take `tripId` from `useParams`, not `trip.id`.
 - queryFn results must be JSON-serializable. No `Date`, `Set`, `Map`, or other non-JSON-safe types — they break the localStorage persister. Use ISO strings or epoch milliseconds for timestamps.
 
 ### Known Architecture Issues

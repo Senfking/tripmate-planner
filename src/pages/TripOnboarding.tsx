@@ -28,7 +28,7 @@ export default function TripOnboarding() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trips")
-        .select("name, emoji, trip_code, settlement_currency")
+        .select("*")
         .eq("id", tripId!)
         .single();
       if (error) throw error;
