@@ -106,19 +106,26 @@ export const DEFAULT_TRIP_PHOTO = "https://images.unsplash.com/photo-14886469530
 //
 // Callers handle the user-uploaded cover (cover_image_path) ahead of this
 // function, e.g. `coverSignedUrl || resolvePhoto(...)`.
+//
+// Inputs are typed loosely on purpose: callers pass values straight from
+// Supabase rows and from the localStorage-persisted React Query cache, which
+// can hold nulls or shapes written by an older app build. A cover photo must
+// never crash a page, so anything that isn't a string is ignored.
 export function resolvePhoto(
-  tripName: string,
-  routeStopDests: string[],
+  tripName: string | null | undefined,
+  routeStopDests: ReadonlyArray<unknown> | null | undefined,
   destinationImageUrl?: string | null,
 ): string {
   if (typeof destinationImageUrl === "string" && destinationImageUrl.trim().length > 0) {
     return destinationImageUrl;
   }
-  const nameLower = tripName.toLowerCase();
+  const nameLower = typeof tripName === "string" ? tripName.toLowerCase() : "";
   for (const [keywords, url] of PHOTO_DB) {
-    if (keywords.some((kw) => nameLower.includes(kw))) return url;
+    if (nameLower && keywords.some((kw) => nameLower.includes(kw))) return url;
   }
-  for (const dest of routeStopDests) {
+  const dests = Array.isArray(routeStopDests) ? routeStopDests : [];
+  for (const dest of dests) {
+    if (typeof dest !== "string" || !dest) continue;
     const destLower = dest.toLowerCase();
     for (const [keywords, url] of PHOTO_DB) {
       if (keywords.some((kw) => destLower.includes(kw))) return url;
