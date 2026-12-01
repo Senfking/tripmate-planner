@@ -7,7 +7,7 @@ import { mapAuthError, captureAuthError } from "@/lib/authErrors";
 import { AuthErrorBanner } from "@/components/auth/AuthErrorBanner";
 import { lovable } from "@/integrations/lovable/index";
 import { trackEvent } from "@/lib/analytics";
-import { Loader2, AlertCircle, MailCheck } from "lucide-react";
+import { Loader2, AlertCircle, MailCheck, Mail } from "lucide-react";
 import { useCanonical } from "@/hooks/useCanonical";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import posterImage from "@/assets/video-poster.png";
@@ -263,6 +263,9 @@ export default function ReferralLanding() {
   const [statementVisible, setStatementVisible] = useState(true);
   // Form is open by default — no "Get Started" intermediate step.
   const [formOpen, setFormOpen] = useState(true);
+  // Email/password fields stay hidden behind one button so the page leads
+  // with one-tap sign-in (Google / Apple).
+  const [emailOpen, setEmailOpen] = useState(false);
 
   // Auth state
   const { signIn, signUp, user, loading: authLoading } = useAuth();
@@ -486,92 +489,15 @@ export default function ReferralLanding() {
 
           {/* Page heading — kept compact so the rotating panel below stays
               the main value-prop copy. */}
-          <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-tight text-white drop-shadow-md">
-            Junto, the AI group trip planner
+          <h1 className="text-[26px] sm:text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-white drop-shadow-md">
+            Split trip costs with your crew
           </h1>
+          <p className="mt-2 text-[15px] leading-snug text-white/70">
+            Snap receipts, split in any currency, settle up in a tap.
+          </p>
 
-
-          {/* Rotating statement panel */}
-          <div
-            className="relative mt-5"
-            style={{
-              background: "rgba(0,0,0,0.35)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              borderRadius: 16,
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              WebkitTransform: 'translateZ(0)',
-              transform: 'translateZ(0)',
-              isolation: 'isolate',
-            }}
-          >
-            <div aria-hidden="true" className="pointer-events-none invisible grid px-5 py-5">
-              {STATEMENTS.map((statement) => (
-                <div key={statement.problem} className="[grid-area:1/1]">
-                  <p className="text-white font-bold" style={{ fontSize: 16, lineHeight: 1.3 }}>
-                    {statement.problem}
-                  </p>
-                  <p className="mt-2 font-medium" style={{ fontSize: 14, color: "#0D9488" }}>
-                    {statement.solution}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="absolute inset-0 flex flex-col justify-center px-5 py-5">
-              <div style={{ position: 'relative', zIndex: 1, WebkitTransform: 'translateZ(0)', opacity: statementVisible ? 1 : 0, transition: "opacity 0.4s ease-in-out" }}>
-                <p className="text-white font-bold" style={{ fontSize: 16, lineHeight: 1.3 }}>
-                  {STATEMENTS[statementIndex].problem}
-                </p>
-                <p className="mt-2 font-medium" style={{ fontSize: 14, color: "#0D9488" }}>
-                  {STATEMENTS[statementIndex].solution}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Slide dots — track the video/headline carousel (5 slides).
-              Previously these tracked the value-prop card rotator (4
-              statements); switched to the slide carousel since that's
-              what users perceive as the primary "where am I" indicator
-              for the page. */}
-          <div className="flex items-center justify-center mt-3" style={{ gap: 6 }}>
-            {SLIDES.map((_, i) => (
-              <span
-                key={i}
-                className="transition-all duration-300"
-                style={{
-                  width: i === activeIndex ? 20 : 4,
-                  height: 4,
-                  borderRadius: i === activeIndex ? 2 : "50%",
-                  background: i === activeIndex ? "white" : "rgba(255,255,255,0.3)",
-                }}
-              />
-            ))}
-          </div>
 
           {/* ── CTA / Auth section ── */}
-          {!formOpen && (
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  trackEvent("get_started_click", { referral_code: code || null });
-                  setFormOpen(true);
-                }}
-                className="w-full flex items-center justify-center text-white font-semibold rounded-2xl active:opacity-80 transition-transform"
-                style={{
-                  height: 52,
-                  fontSize: 16,
-                  background: "linear-gradient(135deg, #0D9488 0%, #0F766E 100%)",
-                  boxShadow: "0 4px 24px rgba(13,148,136,0.35)",
-                }}
-              >
-                Get Started
-              </button>
-            </div>
-          )}
-
           <div
             style={{
               display: "grid",
@@ -661,15 +587,21 @@ export default function ReferralLanding() {
                   Continue with Apple
                 </button>
 
-                {/* Divider */}
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.15)" }} />
-                  <span className="text-[12px] uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.35)" }}>or</span>
-                  <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.15)" }} />
-                </div>
+                {!emailOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setEmailOpen(true)}
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl font-medium text-white/90 transition-colors hover:text-white active:opacity-80"
+                    style={{ height: 48, fontSize: 15, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)" }}
+                  >
+                    <Mail className="h-4 w-4" />
+                    Continue with email
+                  </button>
+                )}
 
                 {/* Email/password form */}
-                <form onSubmit={handleSubmit} className="space-y-3">
+                {emailOpen && (
+                <form onSubmit={handleSubmit} className="space-y-3 animate-in fade-in slide-in-from-bottom-1 duration-200">
                   {mode === "signup" && (
                     <input
                       type="text"
@@ -745,6 +677,7 @@ export default function ReferralLanding() {
                     {mode === "signup" ? "Create account" : "Sign in"}
                   </button>
                 </form>
+                )}
 
                 {/* Toggle mode */}
                 <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.35)" }}>

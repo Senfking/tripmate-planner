@@ -9,6 +9,12 @@ import { cn } from "@/lib/utils";
 
 const TEAL = "#0D9488";
 
+/** Signature Junto teal button: gradient, inner top highlight and a soft teal glow. */
+const TEAL_BUTTON =
+  "bg-[linear-gradient(135deg,#14B8A6_0%,#0D9488_45%,#0F766E_100%)] text-white " +
+  "shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_28px_-10px_rgba(13,148,136,0.75)] " +
+  "transition-all hover:brightness-[1.06] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_14px_34px_-10px_rgba(13,148,136,0.85)]";
+
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -27,7 +33,7 @@ function usePrefersReducedMotion() {
 export function LandingHeader({ onStart }: { onStart: () => void }) {
   return (
     <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
-      <span className="text-[15px] font-extrabold uppercase tracking-[0.32em] text-[#0f172a]">Junto</span>
+      <span className="bg-[linear-gradient(135deg,#0F766E,#14B8A6)] bg-clip-text text-[15px] font-extrabold uppercase tracking-[0.32em] text-transparent">Junto</span>
       <nav className="flex items-center gap-1.5 sm:gap-3">
         <Link to="/guides" className="hidden rounded-full px-3 py-2 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#0f172a] sm:inline-flex">
           Field Guide
@@ -37,7 +43,7 @@ export function LandingHeader({ onStart }: { onStart: () => void }) {
         </Link>
         <button
           onClick={onStart}
-          className="rounded-full bg-[#0f172a] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1e293b]"
+          className={cn("rounded-full px-4 py-2 text-[13.5px] font-semibold", TEAL_BUTTON)}
         >
           Get started
         </button>
@@ -84,7 +90,7 @@ function Avatar({ label, tone = "dark" }: { label: string; tone?: "dark" | "ligh
     <span
       className={cn(
         "flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-white",
-        tone === "dark" ? "bg-[#0f172a] text-white" : "bg-[#e2e8f0] text-[#334155]",
+        tone === "dark" ? "bg-[#0D9488] text-white" : "bg-[#e2e8f0] text-[#334155]",
       )}
     >
       {label}
@@ -165,7 +171,7 @@ export function ScanDemo() {
           <div
             className={cn(
               "flex items-center justify-between rounded-xl px-4 py-3 transition-all duration-500",
-              phase === 2 ? "bg-[#0f172a] text-white" : "bg-[#f8fafc] text-[#94a3b8]",
+              phase === 2 ? "bg-[linear-gradient(135deg,#0F766E,#0D9488)] text-white" : "bg-[#f8fafc] text-[#94a3b8]",
             )}
           >
             <div>
@@ -179,7 +185,7 @@ export function ScanDemo() {
             <span
               className={cn(
                 "flex h-8 w-8 items-center justify-center rounded-full transition-all duration-500",
-                phase === 2 ? "scale-100 bg-[#14b8a6]" : "scale-75 bg-[#e2e8f0]",
+                phase === 2 ? "scale-100 bg-white/20" : "scale-75 bg-[#e2e8f0]",
               )}
             >
               <Check className="h-4 w-4 text-white" strokeWidth={3} />
@@ -248,7 +254,7 @@ export function ExpenseHero({ onStart }: { onStart: () => void }) {
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
             <button
               onClick={onStart}
-              className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0f172a] px-7 text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(15,23,42,0.6)] transition-all hover:bg-[#1e293b] sm:w-auto"
+              className={cn("group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold sm:w-auto", TEAL_BUTTON)}
             >
               Start a trip, it’s free
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -382,17 +388,18 @@ export function ExpenseFeatures() {
 
 export function ExpenseFinalCTA({ onStart }: { onStart: () => void }) {
   return (
-    <section className="bg-[#0f172a] py-24 sm:py-32">
-      <div className="mx-auto max-w-3xl px-6 text-center">
+    <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0B3B38_0%,#0F4C47_50%,#0B3B38_100%)] py-24 sm:py-32">
+      <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.22)_0%,rgba(45,212,191,0)_65%)]" />
+      <div className="relative mx-auto max-w-3xl px-6 text-center">
         <h2 className="text-[36px] font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-[52px]">
           Your next trip, <span className="text-[#5eead4]">already settled.</span>
         </h2>
-        <p className="mx-auto mt-5 max-w-md text-[16.5px] leading-relaxed text-[#94a3b8]">
+        <p className="mx-auto mt-5 max-w-md text-[16.5px] leading-relaxed text-white/65">
           Start a trip, invite your friends and log the first receipt in under a minute.
         </p>
         <button
           onClick={onStart}
-          className="group mt-9 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-8 text-[15px] font-semibold text-[#0f172a] transition-transform hover:scale-[1.02]"
+          className="group mt-9 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-8 text-[15px] font-semibold text-[#0F766E] shadow-[0_12px_32px_-10px_rgba(0,0,0,0.45)] transition-transform hover:scale-[1.02]"
         >
           Start a trip, it’s free
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
