@@ -166,11 +166,14 @@ export default function TripHome() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trip_route_stops")
-        .select("destination")
+        .select("*")
         .eq("trip_id", tripId!)
         .order("start_date");
       if (error) throw error;
-      return data.map((s) => s.destination);
+      // Same key as TripDashboard / TripOverviewHero: must return full rows.
+      // Returning destination strings here once fed row objects into
+      // resolvePhoto and crashed the trip page ("toLowerCase is not a function").
+      return data;
     },
     enabled: !!tripId && !!user,
   });
@@ -612,7 +615,7 @@ export default function TripHome() {
     coverSignedUrl ||
     resolvePhoto(
       primaryTripName,
-      routeStops ?? [],
+      (routeStops ?? []).map((r) => r.destination).filter((d): d is string => typeof d === "string"),
       (trip as any)?.destination_image_url ?? null,
     );
 

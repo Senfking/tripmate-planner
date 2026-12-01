@@ -810,8 +810,30 @@ html.dark, html.dark body, html.dark #root {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Receipt scanning sweep (ExpenseFormModal) */
-@keyframes receipt-scan {
-  0% { top: -33%; }
-  100% { top: 100%; }
+/* ── Receipt scanning motion (ReceiptScanPanel / ExpenseFormModal) ── */
+@keyframes rx-scan-laser { 0% { top: -2.5rem; } 100% { top: 100%; } }
+@keyframes rx-viewfinder { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.92); } }
+@keyframes rx-panel-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes rx-done-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes rx-pop-in { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes rx-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+@keyframes rx-field-flash {
+  0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
+  25% { box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.3), 0 0 18px 2px rgba(13, 148, 136, 0.18); }
+  100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
+}
+@keyframes rx-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.rx-scan-laser { position: absolute; animation: rx-scan-laser 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+.rx-viewfinder { animation: rx-viewfinder 1.6s ease-in-out infinite; }
+.rx-panel-in { animation: rx-panel-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rx-done-in { animation: rx-done-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rx-pop-in { animation: rx-pop-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rx-shake { animation: rx-shake 0.45s ease-in-out; }
+.rx-field-flash { animation: rx-field-flash 1.2s ease-out backwards; }
+.rx-fade-up { animation: rx-fade-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rx-scan-laser, .rx-viewfinder, .rx-panel-in, .rx-done-in,
+  .rx-pop-in, .rx-shake, .rx-field-flash, .rx-fade-up { animation: none !important; }
 }
