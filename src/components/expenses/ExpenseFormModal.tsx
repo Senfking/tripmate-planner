@@ -7,14 +7,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Lightbulb, Camera, Upload, Loader2, Sparkles, Link2 } from "lucide-react";
+import { CalendarIcon, Lightbulb, Camera, ImageUp, Sparkles, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, RefreshCw, X, FileText, Check, ChevronDown } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { formatCurrency } from "@/lib/settlementCalc";
+import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
 import { cn } from "@/lib/utils";
 import { format, parse } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,20 +24,33 @@ import { toast } from "sonner";
 import { ItemSplitPanel, computeItemSplits, type LineItem } from "./ItemSplitPanel";
 
 const CATEGORIES = [
-  { value: "food", label: "Food & Drink" },
-  { value: "transport", label: "Transport" },
-  { value: "accommodation", label: "Accommodation" },
-  { value: "activities", label: "Activities" },
-  { value: "shopping", label: "Shopping" },
-  { value: "settlement", label: "Settlement" },
-  { value: "other", label: "Other" },
+  { value: "food", label: "Food", icon: Utensils },
+  { value: "transport", label: "Transport", icon: Car },
+  { value: "accommodation", label: "Stay", icon: Hotel },
+  { value: "activities", label: "Activities", icon: Ticket },
+  { value: "shopping", label: "Shopping", icon: ShoppingBag },
+  { value: "other", label: "Other", icon: MoreHorizontal },
+  { value: "settlement", label: "Settlement", icon: ArrowLeftRight },
 ];
+
+const SPLIT_MODES = [
+  { value: "equal", label: "Equal" },
+  { value: "percent", label: "%" },
+  { value: "custom", label: "Amounts" },
+] as const;
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+}
 
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tripId: string;
+  /** Trip dates (YYYY-MM-DD) help the scanner resolve year-less receipt dates. */
+  tripStartDate?: string | null;
+  tripEndDate?: string | null;
   members: MemberProfile[];
   settlementCurrency: string;
   itineraryItems: { id: string; title: string; day_date: string }[];
@@ -85,7 +99,7 @@ interface ExpenseFormDraft {
 const DRAFT_TTL_MS = 10 * 60 * 1000;
 
 export function ExpenseFormModal({
-  open, onOpenChange, tripId, members, settlementCurrency,
+  open, onOpenChange, tripId, tripStartDate, tripEndDate, members, settlementCurrency,
   itineraryItems, usedCurrencies = [], editingExpense, editingSplits, onSave,
 }: Props) {
   const isMobile = useIsMobile();
@@ -109,6 +123,9 @@ export function ExpenseFormModal({
   const [itemAssignments, setItemAssignments] = useState<Record<number, Set<string>>>({});
   const [quantityAssignments, setQuantityAssignments] = useState<Record<number, Record<string, number>>>({});
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [scanSummary, setScanSummary] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
@@ -177,6 +194,9 @@ export function ExpenseFormModal({
     setItemAssignments({});
     setQuantityAssignments({});
     setReceiptFile(null);
+    setReceiptPreview(null);
+    setScanSummary(null);
+    setShowMore(false);
   }, [defaultSelectedMemberIds, getPreferredPayerId, settlementCurrency]);
 
   const readDraft = useCallback(() => {
@@ -427,28 +447,54 @@ export function ExpenseFormModal({
     }
   };
 
+  // Revoke the preview object URL when it is replaced or the form unmounts.
+  useEffect(() => () => { if (receiptPreview) URL.revokeObjectURL(receiptPreview); }, [receiptPreview]);
+
+  const clearReceipt = () => {
+    setReceiptFile(null);
+    setReceiptPreview(null);
+    setScanSummary(null);
+    setScannedLineItems([]);
+    setItemAssignments({});
+    setQuantityAssignments({});
+    if (splitMode === "byItem") setSplitMode("equal");
+  };
+
   const handleScanReceipt = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // Reset input so same file can be re-selected
+    const picked = e.target.files?.[0];
+    // Reset input so the same file can be re-selected
     e.target.value = "";
-    setReceiptFile(file);
+    if (!picked) return;
 
     setScanning(true);
+    setScanSummary(null);
     try {
-      const reader = new FileReader();
-      const base64 = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
+      const prepared = await prepareReceipt(picked);
+      setReceiptFile(prepared.file);
+      setReceiptPreview(prepared.previewUrl);
 
       const { data, error } = await supabase.functions.invoke("scan-receipt", {
-        body: { image: base64 },
+        body: {
+          image: prepared.dataUrl,
+          trip_start: tripStartDate ?? null,
+          trip_end: tripEndDate ?? null,
+          default_currency: settlementCurrency,
+        },
       });
 
       if (error || data?.error) {
-        toast.error("Couldn\u2019t read receipt \u2014 fill in manually");
+        let code: string | undefined = data?.code;
+        let message: string | undefined;
+        // FunctionsHttpError carries the raw Response on `context`.
+        const ctx = (error as { context?: Response } | null)?.context;
+        try {
+          const body = await ctx?.json?.();
+          code = body?.code ?? code;
+          message = body?.message;
+        } catch { /* non-JSON error body */ }
+        if (ctx?.status === 429) code = "rate_limited";
+        toast.error(scanErrorMessage(code, message));
+        trackEvent("ai_receipt_scan", { success: false, code: code ?? "unknown" });
         return;
       }
 
@@ -462,8 +508,10 @@ export function ExpenseFormModal({
       }
       if (data.notes) setNotes(data.notes);
       // Store line items for "Split by item" mode with normalized totals and shared-cost rollup.
+      let itemCount = 0;
       if (Array.isArray(data.line_items) && data.line_items.length > 0) {
         const items = normalizeScannedLineItems(data.line_items as LineItem[], scannedAmount) as LineItem[];
+        itemCount = items.filter((i) => !i.is_shared).length;
         setScannedLineItems(items);
         setItemAssignments({});
         setQuantityAssignments({});
@@ -472,10 +520,13 @@ export function ExpenseFormModal({
           setAmount(String(sumLineItemTotals(items)));
         }
       }
-      toast.success("Receipt scanned ✓");
-      trackEvent("ai_receipt_scan", { success: true });
-    } catch {
-      toast.error("Couldn't read receipt - fill in manually");
+      setScanSummary(
+        [data.title, itemCount > 0 ? `${itemCount} item${itemCount === 1 ? "" : "s"}` : null]
+          .filter(Boolean).join(" · ") || "Details filled in",
+      );
+      trackEvent("ai_receipt_scan", { success: true, kind: prepared.kind });
+    } catch (err) {
+      toast.error(err instanceof ReceiptFileError ? err.message : scanErrorMessage(undefined));
       trackEvent("ai_receipt_scan", { success: false });
     } finally {
       setScanning(false);
@@ -552,118 +603,164 @@ export function ExpenseFormModal({
     return groups;
   }, [itineraryItems]);
 
-  const formContent = (
-    <div className="space-y-4 p-4 overflow-y-auto max-h-[70dvh]">
+  const memberById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members]);
+  const shareFor = (uid: string) => computedSplits.find((sp) => sp.user_id === uid)?.share_amount ?? 0;
+  const visibleCategories = CATEGORIES.filter((c) => c.value !== "settlement" || category === "settlement");
+  const submitHint = !parsedAmount
+    ? "Enter an amount"
+    : !title.trim()
+    ? "Add a description"
+    : selectedMembers.size === 0
+    ? "Pick who to split with"
+    : !customValid
+    ? "Split doesn't add up"
+    : null;
+
+  const chip = (active: boolean) =>
+    cn(
+      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 h-9 text-[13px] font-medium transition-colors active:scale-[0.97]",
+      active
+        ? "border-[#0D9488] bg-[#0D9488] text-white shadow-sm"
+        : "border-border bg-background text-foreground hover:border-[#0D9488]/40",
+    );
+
+  const sectionLabel = "block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+
+  const formBody = (
+    <div className="space-y-5 px-4 pt-1 pb-4">
       {/* Hidden file inputs for receipt scanning */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={handleScanReceipt}
-      />
-      <input
-        ref={galleryInputRef}
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp,.pdf"
-        className="hidden"
-        onChange={handleScanReceipt}
-      />
+      <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScanReceipt} />
+      <input ref={galleryInputRef} type="file" accept="image/*,.pdf,application/pdf" className="hidden" onChange={handleScanReceipt} />
 
-      {/* AI Scan section */}
+      {/* Receipt scan */}
       {!editingExpense && (
-        <>
-          <div className="rounded-xl border border-[#0D9488]/20 bg-[#0D9488]/[0.03] p-4 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#0D9488]" />
-              <span className="text-[12px] font-medium text-[#0D9488]">Junto AI</span>
+        scanning ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-[#0D9488]/20 bg-[#0D9488]/[0.04] p-3">
+            <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+              {receiptPreview ? (
+                <img src={receiptPreview} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <FileText className="absolute inset-0 m-auto h-5 w-5 text-muted-foreground" />
+              )}
+              <div className="absolute inset-x-0 h-1/3 animate-[receipt-scan_1.4s_ease-in-out_infinite] bg-gradient-to-b from-transparent via-[#0D9488]/50 to-transparent" />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Scan a receipt - we'll extract the amount and details automatically
-            </p>
-
-            {scanning ? (
-              <div className="flex items-center justify-center gap-2 py-3 text-[13px] font-medium text-[#0D9488]">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Scanning receipt\u2026
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-white border border-[#E5E7EB] py-2.5 text-[13px] font-medium text-foreground hover:border-[#0D9488]/40 transition-colors active:opacity-80"
-                >
-                  <Camera className="h-4 w-4 text-[#0D9488]" />
-                  Take photo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-white border border-[#E5E7EB] py-2.5 text-[13px] font-medium text-foreground hover:border-[#0D9488]/40 transition-colors active:opacity-80"
-                >
-                  <Upload className="h-4 w-4 text-[#0D9488]" />
-                  Upload file
-                </button>
-              </div>
-            )}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#0D9488]">Reading receipt…</p>
+              <p className="text-xs text-muted-foreground">Amount, date, merchant and items</p>
+            </div>
           </div>
-
-          {/* Divider */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-[11px] text-muted-foreground">or add manually</span>
-            <div className="flex-1 h-px bg-border" />
+        ) : receiptFile && scanSummary ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-[#0D9488]/20 bg-[#0D9488]/[0.04] p-3">
+            <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center">
+              {receiptPreview ? (
+                <img src={receiptPreview} alt="Receipt" className="h-full w-full object-cover" />
+              ) : (
+                <FileText className="h-5 w-5 text-muted-foreground" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1 text-sm font-semibold text-foreground">
+                <Check className="h-4 w-4 text-[#0D9488]" /> Receipt scanned
+              </p>
+              <p className="truncate text-xs text-muted-foreground">{scanSummary} · check the details below</p>
+            </div>
+            <button type="button" onClick={() => galleryInputRef.current?.click()} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Scan another receipt">
+              <RefreshCw className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={clearReceipt} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Remove receipt">
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        </>
+        ) : (
+          <div className="rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#0E7490] p-4 text-white shadow-sm">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/85">
+              <Sparkles className="h-3.5 w-3.5" /> Junto AI
+            </div>
+            <p className="mt-1 text-[15px] font-semibold leading-snug">Scan a receipt and we'll fill everything in</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white text-[14px] font-semibold text-[#0D9488] active:scale-[0.98] transition-transform">
+                <Camera className="h-4 w-4" /> Take photo
+              </button>
+              <button type="button" onClick={() => galleryInputRef.current?.click()} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/30 active:scale-[0.98] transition-transform">
+                <ImageUp className="h-4 w-4" /> Upload
+              </button>
+            </div>
+          </div>
+        )
       )}
 
-      <div className="space-y-1.5">
-        <Label className="text-xs">Title *</Label>
+      {/* Amount — the hero field */}
+      <div className="rounded-2xl border border-border bg-muted/30 px-4 pt-3 pb-4">
+        <div className="flex items-center justify-between">
+          <span className={sectionLabel}>Amount</span>
+          <div className="w-[7.5rem]">
+            <CurrencyPicker value={currency} onChange={setCurrency} suggestedCodes={[settlementCurrency, ...usedCurrencies.filter(c => c !== settlementCurrency)]} />
+          </div>
+        </div>
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          aria-label="Amount"
+          value={amount}
+          onChange={(e) => {
+            const v = e.target.value.replace(",", ".");
+            if (/^\d*\.?\d{0,2}$/.test(v)) setAmount(v);
+          }}
+          placeholder="0.00"
+          className="mt-1 w-full bg-transparent !text-[40px] font-bold leading-tight tracking-tight tabular-nums text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
+        />
         <Input
           value={title}
           onChange={(e) => { setTitle(e.target.value); setTitleManuallySet(true); }}
-          placeholder="e.g. Airbnb deposit"
+          placeholder="What was it for? e.g. Dinner at Jay Fai"
+          aria-label="Description"
+          className="mt-2 h-11 rounded-xl bg-background text-base"
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="text-xs">Amount *</Label>
-          <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">Currency</Label>
-          <CurrencyPicker value={currency} onChange={setCurrency} suggestedCodes={[settlementCurrency, ...usedCurrencies.filter(c => c !== settlementCurrency)]} />
+      {/* Category */}
+      <div className="space-y-2">
+        <span className={sectionLabel}>Category</span>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {visibleCategories.map((c) => {
+            const Icon = c.icon;
+            return (
+              <button key={c.value} type="button" onClick={() => setCategory(c.value)} className={chip(category === c.value)} aria-pressed={category === c.value}>
+                <Icon className="h-3.5 w-3.5" /> {c.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="text-xs">Category</Label>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+      {/* Paid by + date */}
+      <div className="grid grid-cols-[minmax(0,1fr),auto] gap-2">
+        <div className="space-y-2 min-w-0">
+          <span className={sectionLabel}>Paid by</span>
+          <Select value={payerId} onValueChange={setPayerId}>
+            <SelectTrigger className="h-11 rounded-xl">
+              <SelectValue placeholder="Select payer" />
+            </SelectTrigger>
             <SelectContent>
-              {CATEGORIES.map((c) => (
-                <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+              {members.map((m) => (
+                <SelectItem key={m.userId} value={m.userId}>
+                  {m.displayName}{m.userId === user?.id ? " (you)" : ""}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">Date</Label>
+        <div className="space-y-2">
+          <span className={sectionLabel}>Date</span>
           <Popover>
             <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className={cn("h-10 w-full justify-start text-left font-normal overflow-hidden", !incurredOn && "text-muted-foreground")}
-              >
-                <CalendarIcon className="mr-1.5 h-4 w-4 shrink-0" />
-                <span className="truncate">{incurredOn ? format(parse(incurredOn, "yyyy-MM-dd", new Date()), "PPP") : "Pick a date"}</span>
+              <Button variant="outline" className="h-11 rounded-xl px-3 font-normal">
+                <CalendarIcon className="mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                {incurredOn ? format(parse(incurredOn, "yyyy-MM-dd", new Date()), "d MMM") : "Pick"}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            <PopoverContent className="w-auto p-0" align="end">
               <Calendar
                 mode="single"
                 selected={incurredOn ? parse(incurredOn, "yyyy-MM-dd", new Date()) : undefined}
@@ -676,66 +773,43 @@ export function ExpenseFormModal({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label className="text-xs">Paid by</Label>
-        <Select value={payerId} onValueChange={setPayerId}>
-          <SelectTrigger className="h-10"><SelectValue placeholder="Select payer" /></SelectTrigger>
-          <SelectContent>
-            {members.map((m) => (
-              <SelectItem key={m.userId} value={m.userId}>
-                {m.displayName}{m.userId === user?.id ? " (You)" : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Split between */}
-      <div className="space-y-2">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <Label className="text-xs">Split between</Label>
-          <div className="flex gap-1.5 self-start sm:self-auto flex-wrap">
-            {(["equal", "percent", "custom"] as const).map((mode) => (
-              <Button
-                key={mode}
-                type="button" size="sm"
-                variant={splitMode === mode ? "default" : "outline"}
-                className="h-8 text-xs px-3 capitalize"
+      {/* Split */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className={sectionLabel}>Split</span>
+          <div className="flex rounded-full bg-muted p-0.5">
+            {[...SPLIT_MODES, ...((scannedLineItems.length > 0 || splitMode === "byItem") ? [{ value: "byItem", label: "By item" } as const] : [])].map((mode) => (
+              <button
+                key={mode.value}
+                type="button"
                 onClick={() => {
-                  if (mode === splitMode) return;
-                  setSplitMode(mode);
+                  if (mode.value === splitMode) return;
+                  setSplitMode(mode.value);
                   setCustomAmounts({});
                   // Equal split must include every current trip member by
                   // default. Without this re-broadening, a byItem -> equal
                   // edit would keep selectedMembers pinned to whoever had
                   // non-zero shares, often a single person.
-                  if (mode === "equal") {
+                  if (mode.value === "equal") {
                     setSelectedMembers(new Set(defaultSelectedMemberIds));
                   }
                 }}
+                className={cn(
+                  "h-8 rounded-full px-3 text-[12px] font-semibold transition-colors",
+                  splitMode === mode.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+                )}
               >
-                {mode === "percent" ? "%" : mode}
-              </Button>
+                {mode.label}
+              </button>
             ))}
-            {(scannedLineItems.length > 0 || splitMode === "byItem") && (
-              <Button
-                type="button" size="sm"
-                variant={splitMode === "byItem" ? "default" : "outline"}
-                className="h-8 text-xs px-3"
-                onClick={() => setSplitMode("byItem")}
-              >
-                By item
-              </Button>
-            )}
           </div>
         </div>
+
         {splitMode === "byItem" && scannedLineItems.length === 0 ? (
           // Editing an existing byItem expense whose line items live on the
-          // inline card, not in this form. Show the state truthfully and
-          // give the user the option to switch modes (which triggers the
-          // server-side cleanup of orphan line items + claims).
-          <p className="text-xs text-muted-foreground rounded-md border border-dashed border-border bg-muted/40 p-3">
-            This expense splits by line item. Edit items inline on the expense card, or switch to Equal/Custom above to assign shares directly (line items will be cleared).
+          // inline card, not in this form.
+          <p className="text-xs text-muted-foreground rounded-xl border border-dashed border-border bg-muted/40 p-3">
+            This expense splits by line item. Edit items inline on the expense card, or switch to Equal/Amounts above to assign shares directly (line items will be cleared).
           </p>
         ) : splitMode === "byItem" ? (
           <>
@@ -747,104 +821,94 @@ export function ExpenseFormModal({
               onToggle={(idx, uid) => {
                 setItemAssignments((prev) => {
                   const current = new Set(prev[idx] ?? []);
-                  current.has(uid) ? current.delete(uid) : current.add(uid);
+                  if (current.has(uid)) current.delete(uid);
+                  else current.add(uid);
                   return { ...prev, [idx]: current };
                 });
               }}
               onSetQuantity={(idx, uid, qty) => {
                 setQuantityAssignments((prev) => {
                   const itemMap = { ...(prev[idx] ?? {}) };
-                  if (qty <= 0) {
-                    delete itemMap[uid];
-                  } else {
-                    itemMap[uid] = qty;
-                  }
+                  if (qty <= 0) delete itemMap[uid];
+                  else itemMap[uid] = qty;
                   return { ...prev, [idx]: itemMap };
                 });
                 // Also keep the assignments Set in sync for the assignee list
                 setItemAssignments((prev) => {
                   const current = new Set(prev[idx] ?? []);
-                  if (qty > 0) {
-                    current.add(uid);
-                  } else {
-                    current.delete(uid);
-                  }
+                  if (qty > 0) current.add(uid);
+                  else current.delete(uid);
                   return { ...prev, [idx]: current };
                 });
               }}
               onToggleShared={(idx) => {
-                setScannedLineItems((prev) =>
-                  prev.map((li, i) => i === idx ? { ...li, is_shared: !li.is_shared } : li)
-                );
-                // Clear assignments for shared items
-                setItemAssignments((prev) => {
-                  const next = { ...prev };
-                  delete next[idx];
-                  return next;
-                });
-                setQuantityAssignments((prev) => {
-                  const next = { ...prev };
-                  delete next[idx];
-                  return next;
-                });
+                setScannedLineItems((prev) => prev.map((li, i) => i === idx ? { ...li, is_shared: !li.is_shared } : li));
+                setItemAssignments((prev) => { const next = { ...prev }; delete next[idx]; return next; });
+                setQuantityAssignments((prev) => { const next = { ...prev }; delete next[idx]; return next; });
               }}
               currency={currency}
             />
             <p className="text-[11px] text-muted-foreground">
-              Tap avatars to assign food and drinks. Taxes and service are split automatically based on ordered items.
+              Tap avatars to assign items. Tax and service are shared in proportion to what each person ordered.
             </p>
           </>
         ) : (
           <>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto overflow-x-hidden">
+            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
               {members.map((m) => {
                 const isSelected = selectedMembers.has(m.userId);
                 const showInput = (splitMode === "custom" || splitMode === "percent") && isSelected;
+                const toggle = () => {
+                  const next = new Set(selectedMembers);
+                  if (isSelected) next.delete(m.userId);
+                  else next.add(m.userId);
+                  setSelectedMembers(next);
+                };
                 return (
-                  <div key={m.userId} className="grid min-h-[44px] grid-cols-[auto,minmax(0,1fr),auto] items-center gap-3 min-w-0">
-                    <Checkbox
-                      checked={isSelected}
-                      onCheckedChange={(checked) => {
-                        const next = new Set(selectedMembers);
-                        checked ? next.add(m.userId) : next.delete(m.userId);
-                        setSelectedMembers(next);
-                      }}
-                    />
-                    <span className="text-sm flex-1 truncate min-w-0">
-                      {m.displayName}{m.userId === user?.id ? " (You)" : ""}
-                    </span>
-                    {showInput && (
-                      <div className="flex min-w-0 items-center justify-end gap-1">
-                        <Input
-                          type="number" step="0.01" min="0" inputMode="decimal"
-                          className="h-9 w-[4.75rem] px-2 text-right text-base md:h-8 md:w-20 md:text-sm"
-                          value={customAmounts[m.userId] || ""}
-                          onChange={(e) => setCustomAmounts({ ...customAmounts, [m.userId]: e.target.value })}
-                          placeholder={splitMode === "percent" ? "0" : "0.00"}
-                        />
-                        {splitMode === "percent" && (
-                          <span className="text-xs text-muted-foreground">%</span>
+                  <div key={m.userId} className={cn("flex min-h-[52px] items-center gap-3 px-3 transition-colors", !isSelected && "bg-muted/30")}>
+                    <button type="button" onClick={toggle} className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" aria-pressed={isSelected}>
+                      <span className="relative">
+                        <Avatar className={cn("h-8 w-8 transition-opacity", !isSelected && "opacity-40")}>
+                          {m.avatarUrl && <AvatarImage src={m.avatarUrl} alt="" />}
+                          <AvatarFallback className="bg-[#0D9488]/10 text-[11px] font-semibold text-[#0D9488]">{initials(m.displayName)}</AvatarFallback>
+                        </Avatar>
+                        {isSelected && (
+                          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0D9488] ring-2 ring-background">
+                            <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />
+                          </span>
                         )}
+                      </span>
+                      <span className={cn("truncate text-sm", isSelected ? "font-medium text-foreground" : "text-muted-foreground")}>
+                        {m.displayName}{m.userId === user?.id ? " (you)" : ""}
+                      </span>
+                    </button>
+                    {showInput ? (
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="text" inputMode="decimal"
+                          className="h-9 w-24 rounded-lg px-2 text-right text-base tabular-nums"
+                          value={customAmounts[m.userId] || ""}
+                          onChange={(e) => setCustomAmounts({ ...customAmounts, [m.userId]: e.target.value.replace(",", ".") })}
+                          placeholder={splitMode === "percent" ? "0" : "0.00"}
+                          aria-label={`${m.displayName} share`}
+                        />
+                        {splitMode === "percent" && <span className="text-xs text-muted-foreground">%</span>}
                       </div>
-                    )}
+                    ) : isSelected && parsedAmount > 0 && splitMode === "equal" ? (
+                      <span className="text-sm tabular-nums text-muted-foreground">{formatCurrency(shareFor(m.userId), currency)}</span>
+                    ) : null}
                   </div>
                 );
               })}
             </div>
-            {hasNegativeSplit && (
-              <p className="text-xs text-destructive">
-                Split amounts cannot be negative
-              </p>
-            )}
+            {hasNegativeSplit && <p className="text-xs text-destructive">Split amounts cannot be negative</p>}
             {splitMode === "custom" && !hasNegativeSplit && !customValid && (
               <p className="text-xs text-destructive">
-                Amounts sum to {customSum.toFixed(2)} but total is {parsedAmount.toFixed(2)}
+                {formatCurrency(customSum, currency)} of {formatCurrency(parsedAmount, currency)} assigned
               </p>
             )}
             {splitMode === "percent" && !hasNegativeSplit && !customValid && (
-              <p className="text-xs text-destructive">
-                Percentages sum to {customSum.toFixed(0)}% - should be 100%
-              </p>
+              <p className="text-xs text-destructive">{customSum.toFixed(0)}% of 100% assigned</p>
             )}
           </>
         )}
@@ -852,73 +916,67 @@ export function ExpenseFormModal({
 
       {/* Settlement auto-detect banner */}
       {looksLikeSettlement && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-2.5">
-          <Lightbulb className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              This looks like a settlement payment
-            </p>
-            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
-              Mark it as a settlement?
-            </p>
-          </div>
-          <div className="flex gap-1.5 shrink-0">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-6 text-[10px] px-2 border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-400"
-              onClick={handleAcceptSettlement}
-            >
-              Yes
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-6 text-[10px] px-2 text-muted-foreground"
-              onClick={() => setSettlementDismissed(true)}
-            >
-              No
-            </Button>
-          </div>
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-800 p-3">
+          <Lightbulb className="h-4 w-4 text-amber-600 shrink-0" />
+          <p className="flex-1 text-xs text-amber-800 dark:text-amber-300">Looks like you're paying someone back. Mark as a settlement?</p>
+          <Button type="button" size="sm" variant="outline" className="h-8 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" onClick={handleAcceptSettlement}>Yes</Button>
+          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground" onClick={() => setSettlementDismissed(true)}>No</Button>
         </div>
       )}
 
-      {/* Link to itinerary */}
-      {itineraryItems.length > 0 && (
-        <div className="space-y-1.5">
-          <Label className="text-xs">Link to activity (optional)</Label>
-          <Select value={itineraryItemId} onValueChange={setItineraryItemId}>
-            <SelectTrigger className="h-10"><SelectValue placeholder="None" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              {Object.entries(groupedItems).map(([date, items]) => (
-                items.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {format(new Date(date), "MMM d")} \u00b7 {item.title}
-                  </SelectItem>
-                ))
-              ))}
-            </SelectContent>
-          </Select>
+      {/* Notes + link to activity, collapsed unless already filled */}
+      {showMore || notes || itineraryItemId !== "none" ? (
+        <div className="space-y-4">
+          {itineraryItems.length > 0 && (
+            <div className="space-y-2">
+              <span className={sectionLabel}>Link to activity</span>
+              <Select value={itineraryItemId} onValueChange={setItineraryItemId}>
+                <SelectTrigger className="h-11 rounded-xl"><SelectValue placeholder="None" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {Object.entries(groupedItems).map(([date, items]) => (
+                    items.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {format(new Date(date), "MMM d")} · {item.title}
+                      </SelectItem>
+                    ))
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className="space-y-2">
+            <span className={sectionLabel}>Notes</span>
+            <Textarea
+              ref={notesRef}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              className="rounded-xl text-base resize-none overflow-hidden"
+              style={{ minHeight: "2.75rem" }}
+            />
+          </div>
         </div>
+      ) : (
+        <button type="button" onClick={() => setShowMore(true)} className="flex items-center gap-1 text-[13px] font-medium text-[#0D9488]">
+          <ChevronDown className="h-4 w-4" /> Add notes{itineraryItems.length > 0 ? " or link an activity" : ""}
+        </button>
       )}
+    </div>
+  );
 
-      <div className="space-y-1.5">
-        <Label className="text-xs">Notes (optional)</Label>
-        <Textarea
-          ref={notesRef}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          className="text-sm resize-none overflow-hidden"
-          style={{ minHeight: "2.5rem" }}
-        />
-      </div>
-
-      <Button onClick={handleSubmit} disabled={!canSubmit || submitting} className="w-full">
-        {editingExpense ? "Update Expense" : "Add Expense"}
+  const formFooter = (
+    <div className="border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <Button
+        onClick={handleSubmit}
+        disabled={!canSubmit || submitting}
+        className="h-12 w-full rounded-xl bg-gradient-to-r from-[#0D9488] to-[#0E7490] text-[15px] font-semibold shadow-sm disabled:opacity-50"
+      >
+        {submitting
+          ? "Saving…"
+          : !canSubmit && submitHint
+          ? submitHint
+          : `${editingExpense ? "Save changes" : "Add expense"}${parsedAmount > 0 ? ` · ${formatCurrency(parsedAmount, currency)}` : ""}`}
       </Button>
     </div>
   );
@@ -928,11 +986,12 @@ export function ExpenseFormModal({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>{modalTitle}</DrawerTitle>
+        <DrawerContent className="flex max-h-[92dvh] flex-col">
+          <DrawerHeader className="pb-2 text-left">
+            <DrawerTitle className="text-lg">{modalTitle}</DrawerTitle>
           </DrawerHeader>
-          {formContent}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{formBody}</div>
+          {formFooter}
         </DrawerContent>
       </Drawer>
     );
@@ -940,11 +999,12 @@ export function ExpenseFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] max-w-md flex-col gap-0 p-0">
+        <DialogHeader className="px-4 pt-5 pb-2">
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>
-        {formContent}
+        <div className="min-h-0 flex-1 overflow-y-auto">{formBody}</div>
+        {formFooter}
       </DialogContent>
     </Dialog>
   );

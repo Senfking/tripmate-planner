@@ -809,3 +809,9 @@ html.dark, html.dark body, html.dark #root {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Receipt scanning sweep (ExpenseFormModal) */
+@keyframes receipt-scan {
+  0% { top: -33%; }
+  100% { top: 100%; }
+}

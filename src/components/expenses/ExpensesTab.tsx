@@ -858,6 +858,8 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
         open={formOpen}
         onOpenChange={(open) => { setFormOpen(open); if (!open) setEditingExpense(null); }}
         tripId={tripId}
+        tripStartDate={trip?.tentative_start_date ?? null}
+        tripEndDate={trip?.tentative_end_date ?? null}
         members={members}
         settlementCurrency={settlementCurrency}
         itineraryItems={itineraryItems}

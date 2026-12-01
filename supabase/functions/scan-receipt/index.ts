@@ -156,6 +156,92 @@ function normalizeReceiptPayload(payload: any) {
   };
 }
 
+const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+
+const RECEIPT_CATEGORIES = ["food", "transport", "accommodation", "activities", "shopping", "other"] as const;
+
+const SYSTEM_PROMPT = `You are a precise receipt and invoice reader for a group travel expense app.
+Rules:
+- Read every character carefully. Never confuse table numbers, order numbers or reference codes with the merchant name.
+- The merchant name is the business name printed most prominently, or derivable from a website/email on the receipt.
+- Outside the US, numeric dates are almost always DD/MM/YYYY (e.g. "06/04/2026" in Indonesia is 6 April 2026).
+- Thousand separators vary by locale: "317,625" and "317.625" on an Indonesian receipt both mean 317625.
+- The total is the final amount the customer pays, after tax, service and discounts.
+- Extract every printed line as its own line item. Never merge lines, even if two lines show the same product.
+- Include tax, service charge and fee lines as separate line items.
+- Booking confirmations, invoices and digital receipts (PDF or screenshot) count as receipts.
+- If the file is clearly not a receipt, invoice or booking confirmation, set is_receipt to false.`;
+
+const RECEIPT_TOOL = {
+  name: "record_receipt",
+  description: "Record the structured contents of the receipt.",
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["is_receipt", "title", "amount", "currency", "date", "category", "notes", "line_items"],
+    properties: {
+      is_receipt: { type: "boolean", description: "False only if the file is clearly not a receipt, invoice or booking confirmation." },
+      title: { type: ["string", "null"], description: "Merchant or business name only. No table/order numbers or codes." },
+      amount: { type: ["number", "null"], description: "Final total paid, as a plain number in the receipt currency." },
+      currency: { type: ["string", "null"], description: "3-letter ISO 4217 code inferred from symbols, language and location (IDR, THB, EUR...)." },
+      date: { type: ["string", "null"], description: "Purchase date as YYYY-MM-DD." },
+      category: { type: "string", enum: [...RECEIPT_CATEGORIES] },
+      notes: { type: ["string", "null"], description: "2-5 key purchased items as bullets, one per line, each starting with '• ' (e.g. '• 2x Pad Thai'). Null if nothing noteworthy." },
+      line_items: {
+        type: "array",
+        description: "Every printed line item, including tax/service/fee lines. Empty if none are visible.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "quantity", "unit_price", "total_price"],
+          properties: {
+            name: { type: "string", description: "Item description, abbreviations expanded when obvious." },
+            quantity: { type: "number", description: "Units on this printed line (default 1)." },
+            unit_price: { type: ["number", "null"], description: "Price per unit, or null if not shown." },
+            total_price: { type: "number", description: "Full printed line total, never the per-unit price. '2 NASI GORENG 100,000' => quantity 2, unit_price 50000, total_price 100000." },
+          },
+        },
+      },
+    },
+  },
+};
+
+function jsonError(status: number, code: string, message: string) {
+  return new Response(JSON.stringify({ error: true, code, message }), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/** Fallback for the Lovable gateway path, which may answer with JSON text. */
+function extractJsonFromText(content: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(content)) return null;
+  const text = content.filter((b: any) => b?.type === "text").map((b: any) => b.text).join("");
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    return null;
+  }
+}
+
+/** Coerce the model output to the documented shape; drop anything malformed. */
+function validateReceipt(raw: Record<string, any>) {
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const date = str(raw.date);
+  const currency = str(raw.currency);
+  return {
+    title: str(raw.title),
+    amount: raw.amount,
+    currency: currency && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : null,
+    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    category: RECEIPT_CATEGORIES.includes(raw.category) ? raw.category : "other",
+    notes: str(raw.notes),
+    line_items: Array.isArray(raw.line_items) ? raw.line_items.filter((i: any) => i && typeof i === "object") : [],
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -165,10 +251,7 @@ Deno.serve(async (req) => {
     // Auth check
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: true, message: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonError(401, "unauthorized", "Unauthorized");
     }
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -177,10 +260,7 @@ Deno.serve(async (req) => {
     );
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
     if (authErr || !user) {
-      return new Response(JSON.stringify({ error: true, message: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonError(401, "unauthorized", "Unauthorized");
     }
 
     // Rate limit: 20 receipt scans / hour / user.
@@ -193,94 +273,59 @@ Deno.serve(async (req) => {
       return rateLimitResponse(corsHeaders, rl);
     }
 
-    const { image } = await req.json();
+    const body = await req.json().catch(() => null);
+    const image = body?.image;
     if (!image || typeof image !== "string") {
-      return new Response(JSON.stringify({ error: true, message: "Missing image" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonError(400, "missing_image", "Missing image");
     }
-    // Cap base64 payload at ~14 MB (~10 MB raw image) to prevent abuse / oversized AI calls
+    // Cap base64 payload at ~14 MB (~10 MB raw file) to prevent abuse / oversized AI calls.
+    // The client downscales photos to ~1-2 MB JPEGs before upload.
     if (image.length > 14_000_000) {
-      return new Response(JSON.stringify({ error: true, message: "Image too large (max ~10 MB)" }), {
-        status: 413,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonError(413, "too_large", "File too large (max ~10 MB)");
     }
 
-    const apiKey = (Deno.env.get("ANTHROPIC_API_KEY") || Deno.env.get("LOVABLE_API_KEY"));
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: true, message: "API key not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const dataUrl = image.match(/^data:([\w/+.-]+);base64,(.+)$/s);
+    const mediaType = (dataUrl?.[1] ?? "image/jpeg").toLowerCase();
+    const base64Data = dataUrl?.[2] ?? image;
+
+    let fileBlock: Record<string, unknown>;
+    if (mediaType === "application/pdf") {
+      fileBlock = { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64Data } };
+    } else if (SUPPORTED_IMAGE_TYPES.has(mediaType)) {
+      fileBlock = { type: "image", source: { type: "base64", media_type: mediaType, data: base64Data } };
+    } else {
+      return jsonError(415, "unsupported_type", "Unsupported file type. Use a photo (JPG, PNG, WebP) or a PDF.");
     }
 
-    // Detect media type from base64 header or default to jpeg
-    let mediaType = "image/jpeg";
-    let base64Data = image;
-    const dataUrlMatch = image.match(/^data:(image\/\w+);base64,(.+)$/);
-    if (dataUrlMatch) {
-      mediaType = dataUrlMatch[1];
-      base64Data = dataUrlMatch[2];
-    }
+    // Optional context from the client: helps resolve year-less dates and
+    // ambiguous currency symbols ("$", "kr") on receipts.
+    const ctx = {
+      today: new Date().toISOString().slice(0, 10),
+      tripStart: typeof body?.trip_start === "string" ? body.trip_start : null,
+      tripEnd: typeof body?.trip_end === "string" ? body.trip_end : null,
+      defaultCurrency: typeof body?.default_currency === "string" ? body.default_currency.toUpperCase() : null,
+    };
+    const contextLines = [
+      `Today is ${ctx.today}.`,
+      ctx.tripStart ? `The trip runs ${ctx.tripStart}${ctx.tripEnd ? ` to ${ctx.tripEnd}` : ""}; receipts are almost always dated inside that range.` : null,
+      ctx.defaultCurrency ? `The group's settlement currency is ${ctx.defaultCurrency}. Only use it if the receipt itself does not indicate a currency.` : null,
+    ].filter(Boolean).join("\n");
 
     const response = await anthropicCompatFetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "claude-sonnet-4-20250514",
-        max_tokens: 2048,
-        system: `You are a precise receipt OCR assistant. You extract structured data from receipt images.
-Key rules:
-- Read every character carefully. Do NOT confuse table numbers, order numbers, or reference codes with the merchant name.
-- The merchant/restaurant name is typically the business name printed prominently, or derivable from an email/website on the receipt.
-- Dates on receipts outside the US are almost always DD/MM/YYYY. Parse accordingly.
-- For amounts, handle thousand separators (dots or commas depending on locale). The TOTAL is the final amount the customer pays.
-- Extract EVERY individual line item visible on the receipt. Each distinct printed line = one line item.
-- If the same item appears on multiple lines (e.g. "1 COKE ZERO 25,000" then "2 COKE ZERO 50,000"), treat them as SEPARATE line items — do not merge them.`,
+        max_tokens: 4096,
+        system: SYSTEM_PROMPT,
+        tools: [RECEIPT_TOOL],
+        tool_choice: { type: "tool", name: RECEIPT_TOOL.name },
         messages: [
           {
             role: "user",
             content: [
-              {
-                type: "image",
-                source: { type: "base64", media_type: mediaType, data: base64Data },
-              },
-              {
-                type: "text",
-                text: `Extract from this receipt and return ONLY valid JSON:
-{ "title": "", "amount": 0, "currency": "", "date": "", "category": "", "notes": "", "line_items": [] }
-
-Field definitions:
-- title: The merchant or business name ONLY. Do NOT include table numbers, order numbers, cashier names, or codes. If no clear merchant name is printed, look for website/email domains on the receipt.
-- amount: The final TOTAL the customer pays, as a number. No currency symbols. Handle thousand separators correctly (e.g. 317,625 = 317625, not 317.625).
-- amount: The final TOTAL the customer pays, as a number. No currency symbols. Handle thousand separators correctly (e.g. 317,625 = 317625, 317.625 in Indonesia also means 317625).
-- currency: 3-letter ISO currency code. Infer from context (e.g. IDR for Indonesian receipts, THB for Thai, EUR for European).
-- date: YYYY-MM-DD format. Remember: most non-US receipts use DD/MM/YYYY format. A receipt showing "06/04/2026" in Indonesia means June 4th is WRONG — it means April 6th (2026-04-06).
-- category: food | transport | accommodation | activities | shopping | other
-- notes: A concise summary using bullet points (one per line, starting with "• "). Focus on WHAT was purchased. Only the most important 2-5 items. null if nothing noteworthy.
-  Examples:
-  For a restaurant: "• 2x Pad Thai\n• 1x Green Curry\n• 3x Chang Beer"
-  For a ticket: "• 2x 5-Day Full Pass\n• Dec 3–7, 2026"
-- line_items: Array of EVERY individual line item printed on the receipt. Each object:
-  { "name": "item description", "quantity": 1, "unit_price": 0, "total_price": 0 }
-  - name: item description as shown on receipt (clean up abbreviations if obvious)
-  - quantity: number of units for THIS line (read from the receipt, default 1)
-  - unit_price: price per unit as number (null if not shown or not determinable)
-  - total_price: the FULL printed line total as number, never the per-unit price
-  IMPORTANT EXAMPLE: if the receipt says "2 NASI GORENG 100,000", return quantity=2, unit_price=50000, total_price=100000.
-  IMPORTANT: Do NOT merge lines. If the receipt shows "1 COKE ZERO 25,000" and "2 COKE ZERO 50,000" as two separate printed lines, return TWO separate line items.
-  Also include tax, service charge, and other fee lines as separate items.
-  Return [] if no individual items are visible.
-
-Return null for any field you cannot determine.
-Return ONLY the JSON object, no other text.`,
-              },
+              fileBlock,
+              { type: "text", text: `${contextLines}\n\nExtract this receipt by calling ${RECEIPT_TOOL.name}.` },
             ],
           },
         ],
@@ -289,26 +334,21 @@ Return ONLY the JSON object, no other text.`,
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error("Anthropic error:", response.status, errText);
-      return new Response(JSON.stringify({ success: false, error: "AI extraction failed" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      console.error("scan-receipt AI error:", response.status, errText.slice(0, 800));
+      return jsonError(502, "ai_failed", "AI extraction failed");
     }
 
     const result = await response.json();
-    const text = result.content?.[0]?.text ?? "";
-
-    // Extract JSON from response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return new Response(JSON.stringify({ success: false, error: "Could not parse AI response" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const toolUse = (result.content ?? []).find((b: any) => b?.type === "tool_use" && b?.name === RECEIPT_TOOL.name);
+    const raw = toolUse?.input ?? extractJsonFromText(result.content);
+    if (!raw || typeof raw !== "object") {
+      return jsonError(502, "parse_failed", "Could not parse AI response");
+    }
+    if (raw.is_receipt === false) {
+      return jsonError(422, "not_a_receipt", "This doesn't look like a receipt or invoice.");
     }
 
-    const parsed = normalizeReceiptPayload(JSON.parse(jsonMatch[0]));
+    const parsed = normalizeReceiptPayload(validateReceipt(raw));
 
     // Track AI usage server-side
     const svcClient = createClient(
@@ -327,9 +367,6 @@ Return ONLY the JSON object, no other text.`,
     });
   } catch (err: any) {
     console.error("scan-receipt error:", err);
-    return new Response(JSON.stringify({ success: false, error: "Internal error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonError(500, "internal", "Internal error");
   }
 });
