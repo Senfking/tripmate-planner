@@ -12,7 +12,7 @@ import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Lightbulb, Camera, ImageUp, Sparkles, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, RefreshCw, X, FileText, Check, ChevronDown } from "lucide-react";
+import { CalendarIcon, Lightbulb, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { normalizeScannedLineItems, sumLineItemTotals } from "@/lib/expenseLineItems";
 import { toast } from "sonner";
 import { ItemSplitPanel, computeItemSplits, type LineItem } from "./ItemSplitPanel";
+import { ReceiptScanPanel, type ScanState } from "./ReceiptScanPanel";
 
 const CATEGORIES = [
   { value: "food", label: "Food", icon: Utensils },
@@ -126,6 +127,10 @@ export function ExpenseFormModal({
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [scanSummary, setScanSummary] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  // Bumped after a successful scan; keys the "just filled" glow on fields.
+  const [filledPulse, setFilledPulse] = useState(0);
+  const countUpRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
@@ -196,6 +201,7 @@ export function ExpenseFormModal({
     setReceiptFile(null);
     setReceiptPreview(null);
     setScanSummary(null);
+    setScanError(null);
     setShowMore(false);
   }, [defaultSelectedMemberIds, getPreferredPayerId, settlementCurrency]);
 
@@ -450,7 +456,32 @@ export function ExpenseFormModal({
   // Revoke the preview object URL when it is replaced or the form unmounts.
   useEffect(() => () => { if (receiptPreview) URL.revokeObjectURL(receiptPreview); }, [receiptPreview]);
 
+  useEffect(() => () => { if (countUpRef.current) cancelAnimationFrame(countUpRef.current); }, []);
+
+  // Animate the amount field from 0 to the scanned total.
+  const countUpAmount = (target: number) => {
+    if (countUpRef.current) cancelAnimationFrame(countUpRef.current);
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { setAmount(String(target)); return; }
+    const decimals = Number.isInteger(target) ? 0 : 2;
+    const start = performance.now();
+    const duration = 700;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      if (t < 1) {
+        setAmount((target * eased).toFixed(decimals));
+        countUpRef.current = requestAnimationFrame(tick);
+      } else {
+        setAmount(String(target));
+        countUpRef.current = null;
+      }
+    };
+    countUpRef.current = requestAnimationFrame(tick);
+  };
+
   const clearReceipt = () => {
+    setScanError(null);
     setReceiptFile(null);
     setReceiptPreview(null);
     setScanSummary(null);
@@ -468,6 +499,7 @@ export function ExpenseFormModal({
 
     setScanning(true);
     setScanSummary(null);
+    setScanError(null);
     try {
       const prepared = await prepareReceipt(picked);
       setReceiptFile(prepared.file);
@@ -493,14 +525,16 @@ export function ExpenseFormModal({
           message = body?.message;
         } catch { /* non-JSON error body */ }
         if (ctx?.status === 429) code = "rate_limited";
-        toast.error(scanErrorMessage(code, message));
+        setScanError(scanErrorMessage(code, message));
+        setReceiptFile(null);
+        setReceiptPreview(null);
         trackEvent("ai_receipt_scan", { success: false, code: code ?? "unknown" });
         return;
       }
 
       if (data.title) { setTitle(data.title); setTitleManuallySet(true); }
       const scannedAmount = Number(data.amount) || 0;
-      if (scannedAmount > 0) setAmount(String(scannedAmount));
+      if (scannedAmount > 0) countUpAmount(scannedAmount);
       if (data.currency) setCurrency(data.currency);
       if (data.date) setIncurredOn(data.date);
       if (data.category && CATEGORIES.some(c => c.value === data.category)) {
@@ -517,16 +551,19 @@ export function ExpenseFormModal({
         setQuantityAssignments({});
         setSplitMode("byItem");
         if (!scannedAmount) {
-          setAmount(String(sumLineItemTotals(items)));
+          countUpAmount(sumLineItemTotals(items));
         }
       }
+      setFilledPulse((n) => n + 1);
       setScanSummary(
         [data.title, itemCount > 0 ? `${itemCount} item${itemCount === 1 ? "" : "s"}` : null]
           .filter(Boolean).join(" · ") || "Details filled in",
       );
       trackEvent("ai_receipt_scan", { success: true, kind: prepared.kind });
     } catch (err) {
-      toast.error(err instanceof ReceiptFileError ? err.message : scanErrorMessage(undefined));
+      setScanError(err instanceof ReceiptFileError ? err.message : scanErrorMessage(undefined));
+      setReceiptFile(null);
+      setReceiptPreview(null);
       trackEvent("ai_receipt_scan", { success: false });
     } finally {
       setScanning(false);
@@ -634,63 +671,19 @@ export function ExpenseFormModal({
 
       {/* Receipt scan */}
       {!editingExpense && (
-        scanning ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-[#0D9488]/20 bg-[#0D9488]/[0.04] p-3">
-            <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-              {receiptPreview ? (
-                <img src={receiptPreview} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <FileText className="absolute inset-0 m-auto h-5 w-5 text-muted-foreground" />
-              )}
-              <div className="absolute inset-x-0 h-1/3 animate-[receipt-scan_1.4s_ease-in-out_infinite] bg-gradient-to-b from-transparent via-[#0D9488]/50 to-transparent" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#0D9488]">Reading receipt…</p>
-              <p className="text-xs text-muted-foreground">Amount, date, merchant and items</p>
-            </div>
-          </div>
-        ) : receiptFile && scanSummary ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-[#0D9488]/20 bg-[#0D9488]/[0.04] p-3">
-            <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center">
-              {receiptPreview ? (
-                <img src={receiptPreview} alt="Receipt" className="h-full w-full object-cover" />
-              ) : (
-                <FileText className="h-5 w-5 text-muted-foreground" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 text-sm font-semibold text-foreground">
-                <Check className="h-4 w-4 text-[#0D9488]" /> Receipt scanned
-              </p>
-              <p className="truncate text-xs text-muted-foreground">{scanSummary} · check the details below</p>
-            </div>
-            <button type="button" onClick={() => galleryInputRef.current?.click()} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Scan another receipt">
-              <RefreshCw className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={clearReceipt} className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Remove receipt">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : (
-          <div className="rounded-2xl bg-gradient-to-br from-[#0D9488] to-[#0E7490] p-4 text-white shadow-sm">
-            <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/85">
-              <Sparkles className="h-3.5 w-3.5" /> Junto AI
-            </div>
-            <p className="mt-1 text-[15px] font-semibold leading-snug">Scan a receipt and we'll fill everything in</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white text-[14px] font-semibold text-[#0D9488] active:scale-[0.98] transition-transform">
-                <Camera className="h-4 w-4" /> Take photo
-              </button>
-              <button type="button" onClick={() => galleryInputRef.current?.click()} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/30 active:scale-[0.98] transition-transform">
-                <ImageUp className="h-4 w-4" /> Upload
-              </button>
-            </div>
-          </div>
-        )
+        <ReceiptScanPanel
+          state={(scanning ? "scanning" : receiptFile && scanSummary ? "done" : scanError ? "error" : "idle") as ScanState}
+          previewUrl={receiptPreview}
+          summary={scanSummary}
+          errorMessage={scanError}
+          onCamera={() => fileInputRef.current?.click()}
+          onUpload={() => galleryInputRef.current?.click()}
+          onRemove={clearReceipt}
+        />
       )}
 
       {/* Amount — the hero field */}
-      <div className="rounded-2xl border border-border bg-muted/30 px-4 pt-3 pb-4">
+      <div key={`amount-${filledPulse}`} className={cn("rounded-2xl border border-border bg-muted/30 px-4 pt-3 pb-4", filledPulse > 0 && "rx-field-flash")}>
         <div className="flex items-center justify-between">
           <span className={sectionLabel}>Amount</span>
           <div className="w-[7.5rem]">
@@ -726,7 +719,7 @@ export function ExpenseFormModal({
           {visibleCategories.map((c) => {
             const Icon = c.icon;
             return (
-              <button key={c.value} type="button" onClick={() => setCategory(c.value)} className={chip(category === c.value)} aria-pressed={category === c.value}>
+              <button key={`${c.value}-${category === c.value ? filledPulse : 0}`} type="button" onClick={() => setCategory(c.value)} className={cn(chip(category === c.value), category === c.value && filledPulse > 0 && "rx-field-flash")} style={category === c.value && filledPulse > 0 ? { animationDelay: "120ms" } : undefined} aria-pressed={category === c.value}>
                 <Icon className="h-3.5 w-3.5" /> {c.label}
               </button>
             );
@@ -755,7 +748,7 @@ export function ExpenseFormModal({
           <span className={sectionLabel}>Date</span>
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="h-11 rounded-xl px-3 font-normal">
+              <Button key={`date-${filledPulse}`} variant="outline" className={cn("h-11 rounded-xl px-3 font-normal", filledPulse > 0 && "rx-field-flash")} style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}>
                 <CalendarIcon className="mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 {incurredOn ? format(parse(incurredOn, "yyyy-MM-dd", new Date()), "d MMM") : "Pick"}
               </Button>
@@ -813,6 +806,7 @@ export function ExpenseFormModal({
           </p>
         ) : splitMode === "byItem" ? (
           <>
+            <div className="rx-fade-up">
             <ItemSplitPanel
               lineItems={scannedLineItems}
               members={members.filter((m) => selectedMembers.has(m.userId))}
@@ -848,6 +842,7 @@ export function ExpenseFormModal({
               }}
               currency={currency}
             />
+            </div>
             <p className="text-[11px] text-muted-foreground">
               Tap avatars to assign items. Tax and service are shared in proportion to what each person ordered.
             </p>
