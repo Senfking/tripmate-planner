@@ -231,15 +231,15 @@ export default function TripSection() {
           />
         );
       case "itinerary":
-        return <ItineraryTab tripId={trip.id} tripStartDate={trip.tentative_start_date} myRole={myRole} newItemIds={newItemIds} />;
+        return <ItineraryTab tripId={tripId!} tripStartDate={trip.tentative_start_date} myRole={myRole} newItemIds={newItemIds} />;
       case "ideas":
-        return <IdeasTab tripId={trip.id} myRole={myRole} />;
+        return <IdeasTab tripId={tripId!} myRole={myRole} />;
       case "bookings":
-        return <BookingsTab tripId={trip.id} myRole={myRole} newItemIds={newItemIds} />;
+        return <BookingsTab tripId={tripId!} myRole={myRole} newItemIds={newItemIds} />;
       case "expenses":
-        return <ExpensesTab tripId={trip.id} myRole={myRole} newItemIds={newItemIds} />;
+        return <ExpensesTab tripId={tripId!} myRole={myRole} newItemIds={newItemIds} />;
       case "admin":
-        return <AdminTab tripId={trip.id} myRole={myRole} tripName={(trip as any).trip_name || trip.name} />;
+        return <AdminTab tripId={tripId!} myRole={myRole} tripName={(trip as any).trip_name || trip.name} />;
       default:
         return null;
     }

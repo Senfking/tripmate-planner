@@ -55,7 +55,7 @@ export function useTripBuilderDefaults(tripId: string | undefined): TripBuilderD
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trips")
-        .select("name, destination, tentative_start_date, tentative_end_date")
+        .select("*")
         .eq("id", tripId!)
         .single();
       if (error) throw error;
