@@ -369,27 +369,45 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
       <input ref={galleryInputRef} type="file" accept={ACCEPT_ALL} className="hidden" onChange={handleFile} />
 
       {uploadFile.isPending ? (
-        <div className="flex items-center justify-center gap-2.5 py-4 rounded-xl border-2 border-[#0D9488]/20 bg-[#0D9488]/[0.04] text-[13px] font-medium text-[#0D9488]">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Junto AI is processing…
+        <div className="rx-panel-in relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B3B38] via-[#0D5D57] to-[#0E7490] p-4 text-white shadow-lg">
+          <div className="pointer-events-none absolute inset-x-0 h-10 rx-scan-laser">
+            <div className="h-full w-full bg-gradient-to-b from-transparent via-[#5EEAD4]/25 to-transparent" />
+          </div>
+          <div className="relative flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+              <Sparkles className="h-5 w-5 animate-pulse" />
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold">Reading your booking…</p>
+              <p className="text-[12px] text-white/75">Dates, times, references and who it's for</p>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => galleryInputRef.current?.click()}
-              className="flex-1 flex items-center gap-3 rounded-xl border-2 border-[#0D9488]/20 bg-[#0D9488]/[0.04] px-4 py-3.5 text-left transition-colors hover:bg-[#0D9488]/[0.08] active:opacity-80"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0D9488]/15">
-                <Sparkles className="h-5 w-5 text-[#0D9488]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold text-foreground">Upload confirmation</p>
-                <p className="text-[12px] text-[#0D9488] font-medium">✦ Junto AI extracts details automatically</p>
-              </div>
-              <Upload className="h-4 w-4 text-[#0D9488] shrink-0" />
-            </button>
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0D9488] to-[#0E7490] p-4 text-white shadow-md">
+            <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative flex items-center gap-1.5 text-[12px] font-medium text-white/80">
+              <Sparkles className="h-3.5 w-3.5" /> Junto AI
+            </div>
+            <p className="relative mt-1 text-[16px] font-semibold leading-snug">Drop in any confirmation</p>
+            <p className="relative mt-0.5 text-[12px] text-white/75">Flights, stays, tickets, visas. We pull out the details.</p>
+            <div className="relative mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-[#0D9488] shadow-sm transition-transform active:scale-[0.97]"
+              >
+                <Upload className="h-4 w-4" /> Upload
+              </button>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/30 transition-transform active:scale-[0.97]"
+              >
+                <Camera className="h-4 w-4" /> Take photo
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-between px-1">

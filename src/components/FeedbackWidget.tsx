@@ -61,10 +61,11 @@ export function FeedbackWidget() {
   }>({ dragging: false, moved: false, startY: 0, startPosY: 0 });
   const fabRef = useRef<HTMLButtonElement>(null);
 
-  const TAB_HEIGHT = 90;
+  const TAB_HEIGHT = 72;
 
   const getDefaultY = useCallback(() => {
-    return Math.round(window.innerHeight * 0.45);
+    // Lower third: clear of page headers, filter rows and primary CTAs.
+    return Math.round(window.innerHeight * 0.68);
   }, []);
 
   useEffect(() => {
@@ -757,12 +758,13 @@ export function FeedbackWidget() {
             transformOrigin: "center center",
             background: "linear-gradient(180deg, #0D9488 0%, #0F766E 100%)",
             color: "#fff",
-            fontSize: 13,
+            fontSize: 11,
             fontWeight: 600,
             letterSpacing: "0.06em",
-            padding: "14px 7px",
-            borderRadius: "0 10px 10px 0",
-            boxShadow: "2px 2px 12px rgba(0,0,0,0.12)",
+            padding: "10px 4px",
+            borderRadius: "0 8px 8px 0",
+            boxShadow: "2px 2px 10px rgba(0,0,0,0.10)",
+            opacity: 0.88,
             cursor: "pointer",
           }}
           aria-label="Send feedback"

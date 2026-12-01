@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { BookingVisual, hasBookingVisual } from "./BookingVisual";
 import { Plane, Hotel, Compass, Car, Shield, HeartPulse, Link2, File, Trash2, ExternalLink, MapPin, Calendar, Clock, Hash, Users, ChevronDown, Sparkles, Download, Maximize2, StickyNote, Pencil, Check, X, CreditCard, Info, WifiOff, Lock, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { format, parseISO, isValid, isBefore } from "date-fns";
@@ -217,6 +218,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   };
 
   const compactBookingSummary = buildCompactSummary(attachment.type, booking);
+  const showVisual = hasBookingVisual(attachment.type, booking);
 
   // Visa validity badge
   const visaBadge = (() => {
@@ -267,7 +269,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   return (
     <>
       <div
-        className={`overflow-hidden rounded-xl border bg-card transition-all cursor-pointer ${isNew ? "animate-realtime-flash" : ""}`}
+        className={`overflow-hidden rounded-2xl border bg-card shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all cursor-pointer active:scale-[0.995] ${isNew ? "animate-realtime-flash" : ""}`}
         onClick={() => setExpanded((p) => !p)}
       >
         {/* Compact row */}
@@ -302,7 +304,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
               <p className="text-[11px] text-muted-foreground truncate">{displayDesc}</p>
             )}
 
-            {!expanded && compactBookingSummary && (
+            {!expanded && compactBookingSummary && !showVisual && (
               <p className="text-[11px] text-muted-foreground truncate">{compactBookingSummary}</p>
             )}
 
@@ -353,6 +355,12 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
           {/* Chevron only */}
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
         </div>
+
+        {showVisual && (
+          <div className="-mt-1.5 px-4 pb-3.5">
+            <BookingVisual type={attachment.type} data={booking} />
+          </div>
+        )}
 
         {/* Expanded */}
         {expanded && (
