@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, format, isSameMonth, startOfDay } from "date-fns";
 import { ChevronRight, Hotel, Plane, Plus, Ticket, Car, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { parseDate, splitPlace, str } from "@/components/bookings/BookingVisual";
+import { bookingTitle, parseDate, splitPlace, str } from "@/components/bookings/BookingVisual";
 
 type Attachment = {
   id: string;
@@ -39,7 +39,7 @@ export function buildTimeline(attachments: Attachment[] | undefined): Item[] {
       : parseDate(data.check_in) ?? parseDate(data.flight_date);
     if (!start) continue;
     const end = kind === "hotel" || kind === "activity" ? parseDate(data.check_out) : null;
-    items.push({ id: a.id, kind, title: str(a.title) ?? str(data.title) ?? "Booking", start, end, data });
+    items.push({ id: a.id, kind, title: bookingTitle(a.title, data), start, end, data });
   }
   return items.sort((x, y) => x.start.getTime() - y.start.getTime() || (x.kind === "flight" ? -1 : 1));
 }

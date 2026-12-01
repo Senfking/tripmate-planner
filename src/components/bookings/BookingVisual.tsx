@@ -9,8 +9,19 @@ export const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim()
 export function parseDate(v: unknown) {
   const s = str(v);
   if (!s) return null;
-  const d = parseISO(s);
-  return isValid(d) ? d : null;
+  const iso = parseISO(s);
+  if (isValid(iso)) return iso;
+  // Extracted bookings sometimes carry human dates ("03 December 2026, 15:00").
+  const loose = new Date(s.split(",")[0]);
+  return isValid(loose) ? loose : null;
+}
+
+/** Display title for a booking: prefer the extracted title over a raw file name. */
+export function bookingTitle(fileTitle: string | null | undefined, data: Record<string, unknown> | null) {
+  const extracted = data ? str(data.title) : null;
+  const t = str(fileTitle);
+  if (extracted && (!t || /\.(pdf|png|jpe?g|webp|heic)$/i.test(t))) return extracted;
+  return t ?? extracted ?? "Booking";
 }
 
 /** "Dubai (DXB)" -> { code: "DXB", city: "Dubai" } */
