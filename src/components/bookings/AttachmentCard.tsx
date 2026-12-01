@@ -329,8 +329,23 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
                   <WifiOff className="h-2.5 w-2.5" /> Offline
                 </span>
               )}
-              <span className="text-[11px] text-muted-foreground">
-                {isMine ? "You" : addedBy} · {timeAgo}
+              <span className="text-[11.5px] text-muted-foreground">
+                {(() => {
+                  // Lead with what the booking is (provider, travellers);
+                  // who added it only matters when it wasn't you.
+                  const provider = booking && typeof booking.provider === "string" ? booking.provider : null;
+                  const pax = booking && Array.isArray(booking.passenger_names) ? booking.passenger_names.length : 0;
+                  const direction = booking && attachment.type === "flight" && typeof booking.direction === "string"
+                    ? (booking.direction === "return" ? "Return flight" : booking.direction === "outbound" ? "Outbound flight" : null)
+                    : null;
+                  const parts = [
+                    direction,
+                    provider && !displayTitle.toLowerCase().includes(provider.toLowerCase()) ? provider : null,
+                    pax > 1 ? `${pax} travellers` : null,
+                    !isMine ? `added by ${addedBy}` : null,
+                  ].filter(Boolean);
+                  return parts.length > 0 ? parts.join(" · ") : `${isMine ? "You" : addedBy} · ${timeAgo}`;
+                })()}
               </span>
             </div>
             {visaBadge && (

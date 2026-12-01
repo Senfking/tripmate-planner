@@ -363,6 +363,43 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
   );
 
   /* ── Upload bar ── */
+  // Filter + search toggles; live in the compact action row once there are bookings.
+  const toolButtons = (
+    <>
+            <button
+              type="button"
+              onClick={() => {
+                setFiltersOpen((o) => !o);
+                if (filtersOpen) setFilter("all");
+              }}
+              className={cn(
+                "shrink-0 flex items-center justify-center h-9 w-9 rounded-full transition-colors",
+                filtersOpen || filter !== "all"
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((o) => !o);
+                if (!searchOpen) setTimeout(() => searchInputRef.current?.focus(), 100);
+                if (searchOpen) setSearch("");
+              }}
+              className={cn(
+                "shrink-0 flex items-center justify-center h-9 w-9 rounded-full transition-colors",
+                searchOpen || isSearching
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+    </>
+  );
+
   const uploadBar = (
     <>
       <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFile} />
@@ -382,6 +419,45 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
               <p className="text-[12px] text-white/75">Dates, times, references and who it's for</p>
             </div>
           </div>
+        </div>
+      ) : attachments.length > 0 ? (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => galleryInputRef.current?.click()}
+            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[linear-gradient(135deg,#14B8A6_0%,#0D9488_45%,#0F766E_100%)] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_6px_16px_-8px_rgba(13,148,136,0.7)] transition-transform active:scale-[0.97]"
+          >
+            <Upload className="h-3.5 w-3.5" /> Add booking
+          </button>
+          <button
+            type="button"
+            onClick={() => cameraInputRef.current?.click()}
+            aria-label="Take a photo of a confirmation"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-transform active:scale-95"
+          >
+            <Camera className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={openManualForm}
+            className="flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-transform active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" /> Manual
+          </button>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={() => setIsPrivate((p) => !p)}
+            aria-label={isPrivate ? "Next upload is private" : "Next upload is shared"}
+            title={isPrivate ? "Your next upload stays private" : "Tap to keep your next upload private"}
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+              isPrivate ? "bg-amber-100 text-amber-700" : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            <Lock className="h-3.5 w-3.5" />
+          </button>
+          {toolButtons}
         </div>
       ) : (
         <div className="space-y-2">
@@ -633,39 +709,6 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
       {/* Filter & search icons */}
       {attachments.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                setFiltersOpen((o) => !o);
-                if (filtersOpen) setFilter("all");
-              }}
-              className={cn(
-                "shrink-0 flex items-center justify-center h-7 w-7 rounded-full transition-colors",
-                filtersOpen || filter !== "all"
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchOpen((o) => !o);
-                if (!searchOpen) setTimeout(() => searchInputRef.current?.focus(), 100);
-                if (searchOpen) setSearch("");
-              }}
-              className={cn(
-                "shrink-0 flex items-center justify-center h-7 w-7 rounded-full transition-colors",
-                searchOpen || isSearching
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-              )}
-            >
-              <Search className="h-3.5 w-3.5" />
-            </button>
-          </div>
           {filtersOpen && (
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
               {FILTERS.map((f) => {
@@ -709,8 +752,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             const isCollapsed = collapsedSections.has(section.type);
             const isVisa = section.type === "visa";
             return (
-              <div key={section.type} id={isVisa ? "visa-entry-section" : undefined}>
-                {idx > 0 && <div className="h-px bg-border my-3" />}
+              <div key={section.type} id={isVisa ? "visa-entry-section" : undefined} className={idx > 0 ? "pt-4" : undefined}>
                 <button
                   type="button"
                   onClick={() => setCollapsedSections((prev) => {
@@ -722,8 +764,8 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                   className="flex items-center gap-2 py-1.5 px-0.5 w-full text-left"
                 >
                   <section.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-[12px] font-medium text-muted-foreground uppercase tracking-wider">{section.label}</span>
-                  <span className="text-[11px] text-muted-foreground/60">
+                  <span className="text-[13px] font-semibold text-foreground">{section.label}</span>
+                  <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
                     {isVisa ? section.items.length + aiDocCount + ackCount : section.items.length}
                   </span>
                   <div className="flex-1" />
@@ -754,13 +796,11 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
               we still want to surface AI-suggested entry requirements. */}
           {showSyntheticVisaGroup && (
             <div id="visa-entry-section">
-              {groupedSections.length > 0 && <div className="h-px bg-border my-3" />}
+              {groupedSections.length > 0 && <div className="pt-4" />}
               <div className="flex items-center gap-2 py-1.5 px-0.5">
                 <Shield className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-[12px] font-medium text-muted-foreground uppercase tracking-wider">
-                  Visa & Entry
-                </span>
-                <span className="text-[11px] text-muted-foreground/60">{aiDocCount + ackCount}</span>
+                <span className="text-[13px] font-semibold text-foreground">Visa & entry</span>
+                <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">{aiDocCount + ackCount}</span>
               </div>
               {renderVisaGroupBody([])}
             </div>

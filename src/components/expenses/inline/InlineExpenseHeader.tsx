@@ -151,7 +151,7 @@ export function InlineExpenseHeader({
       )}
 
       {/* Compact 2-column label/value grid — visually muted (reference info) */}
-      <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-muted/40 p-3">
         {/* Amount */}
         <Row label="Amount">
           {hasLineItems ? (
@@ -196,7 +196,8 @@ export function InlineExpenseHeader({
           )}
         </Row>
 
-        {/* Currency */}
+        {/* Currency: already shown in the amount, so only surfaced while editing */}
+        {editMode && (
         <Row label="Currency">
           {editMode ? (
             <div className="bg-muted/50 border-b border-border/80 px-1 -mx-1 rounded-sm">
@@ -215,6 +216,7 @@ export function InlineExpenseHeader({
             <span className="text-sm">{expense.currency}</span>
           )}
         </Row>
+        )}
 
         {/* Category */}
         <Row label="Category">
@@ -354,8 +356,8 @@ export function InlineExpenseHeader({
 function Row({ label, children, fullWidth }: { label: string; children: React.ReactNode; fullWidth?: boolean }) {
   return (
     <div className={cn("flex flex-col min-w-0", fullWidth && "col-span-2")}>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 leading-tight">{label}</dt>
-      <dd className="min-w-0 text-foreground leading-tight">{children}</dd>
+      <dt className="text-[11.5px] leading-tight text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 min-w-0 font-medium leading-tight text-foreground">{children}</dd>
     </div>
   );
 }
