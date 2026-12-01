@@ -110,6 +110,6 @@ Root cause (two interacting issues, both fixes required):
 Fix:
 - `AuthContext.tsx`: compare `user.id` before updating references; skip `fetchProfile` for same user on token refresh; remove `queryClient.invalidateQueries()` on `TOKEN_REFRESHED` (keep on `SIGNED_IN` only).
 - `useExpenses.ts`: add `placeholderData: keepPreviousData` to all three queries.
-- `src/main.tsx`: remove the service worker `controllerchange` reload; debounce `visibilitychange` to at most once per hour.
+- `src/main.tsx`: no immediate reload on service-worker `controllerchange` (it reset forms). Since Dec 2026: check for a new SW on resume (at most every 5 min) and, once a new worker has taken control, reload on the next return to the app (`visibilitychange` → visible). iOS standalone PWAs resume from memory, so without this users kept running old builds.
 
 Key lesson: Never guess at React Query loading-state bugs. Diagnose the full rendering chain from route to component — the cause was in AuthContext, not in the expenses code.

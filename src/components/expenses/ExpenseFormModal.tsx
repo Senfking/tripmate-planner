@@ -12,7 +12,7 @@ import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Lightbulb, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown } from "lucide-react";
+import { CalendarIcon, Lightbulb, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
@@ -36,9 +36,19 @@ const CATEGORIES = [
 
 const SPLIT_MODES = [
   { value: "equal", label: "Equal" },
+  { value: "shares", label: "Shares" },
   { value: "percent", label: "%" },
   { value: "custom", label: "Amounts" },
 ] as const;
+
+/** Distribute `total` by weights, rounded to cents; rounding remainder goes to the first person. */
+function splitByWeights(total: number, ids: string[], weights: number[]) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return ids.map((user_id) => ({ user_id, share_amount: 0 }));
+  const raw = weights.map((w) => Math.floor(((total * w) / sum) * 100) / 100);
+  const remainder = Math.round((total - raw.reduce((a, b) => a + b, 0)) * 100) / 100;
+  return ids.map((user_id, i) => ({ user_id, share_amount: Math.round((raw[i] + (i === 0 ? remainder : 0)) * 100) / 100 }));
+}
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
@@ -89,7 +99,7 @@ interface ExpenseFormDraft {
   payerId: string;
   notes: string;
   itineraryItemId: string;
-  splitMode: "equal" | "custom" | "percent" | "byItem";
+  splitMode: "equal" | "custom" | "percent" | "shares" | "byItem";
   selectedMembers: string[];
   customAmounts: Record<string, string>;
   settlementDismissed: boolean;
@@ -119,7 +129,7 @@ export function ExpenseFormModal({
   const [payerId, setPayerId] = useState(user?.id || "");
   const [notes, setNotes] = useState("");
   const [itineraryItemId, setItineraryItemId] = useState<string>("none");
-  const [splitMode, setSplitMode] = useState<"equal" | "custom" | "percent" | "byItem">("equal");
+  const [splitMode, setSplitMode] = useState<"equal" | "custom" | "percent" | "shares" | "byItem">("equal");
   const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
   const [settlementDismissed, setSettlementDismissed] = useState(false);
@@ -384,13 +394,16 @@ export function ExpenseFormModal({
     }
 
     if (splitMode === "percent") {
-      return selected.map((uid) => {
-        const pct = parseFloat(customAmounts[uid] || "0") || 0;
-        return {
-          user_id: uid,
-          share_amount: Math.round(parsedAmount * pct) / 100,
-        };
-      });
+      const pcts = selected.map((uid) => parseFloat(customAmounts[uid] || "0") || 0);
+      const pctSum = pcts.reduce((a, b) => a + b, 0);
+      // At exactly 100% distribute by weight so cents add up to the total.
+      if (Math.abs(pctSum - 100) < 0.01) return splitByWeights(parsedAmount, selected, pcts);
+      return selected.map((uid, i) => ({ user_id: uid, share_amount: Math.round(parsedAmount * pcts[i]) / 100 }));
+    }
+
+    if (splitMode === "shares") {
+      const weights = selected.map((uid) => Math.max(0, parseFloat(customAmounts[uid] ?? "1") || 0));
+      return splitByWeights(parsedAmount, selected, weights);
     }
 
     // Equal split
@@ -411,9 +424,13 @@ export function ExpenseFormModal({
       })()
     : parsedAmount;
   const hasNegativeSplit = computedSplits.some((s) => s.share_amount < 0);
+  const totalShares = splitMode === "shares"
+    ? Array.from(selectedMembers).reduce((sum, uid) => sum + Math.max(0, parseFloat(customAmounts[uid] ?? "1") || 0), 0)
+    : 0;
   const customValid = !hasNegativeSplit && (
     splitMode === "equal"
     || splitMode === "byItem"
+    || (splitMode === "shares" && totalShares > 0)
     || (splitMode === "custom" && Math.abs(customSum - parsedAmount) < 0.01)
     || (splitMode === "percent" && Math.abs(customSum - 100) < 0.01)
   );
@@ -622,7 +639,7 @@ export function ExpenseFormModal({
       // 'percent' is a UI-only mode; the db column only stores
       // equal/custom/byItem, so percent persists as 'custom'.
       const persistedSplitType: "equal" | "custom" | "byItem" =
-        splitMode === "percent" ? "custom" : splitMode;
+        splitMode === "percent" || splitMode === "shares" ? "custom" : splitMode;
 
       await Promise.resolve(onSave({
         id: editingExpense?.id,
@@ -868,6 +885,28 @@ export function ExpenseFormModal({
           </>
         ) : (
           <>
+            {members.length >= 2 && (splitMode === "equal" || splitMode === "shares") && (
+              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {[{ id: "__all", label: "Everyone" }, ...members.map((m) => ({ id: m.userId, label: m.userId === user?.id ? "Only me" : `Only ${m.displayName.split(" ")[0]}` }))].map((q) => {
+                  const active = q.id === "__all"
+                    ? members.every((m) => selectedMembers.has(m.userId))
+                    : selectedMembers.size === 1 && selectedMembers.has(q.id);
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setSelectedMembers(new Set(q.id === "__all" ? members.map((m) => m.userId) : [q.id]))}
+                      className={cn(
+                        "h-7 shrink-0 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+                        active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {q.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
               {members.map((m) => {
                 const isSelected = selectedMembers.has(m.userId);
@@ -908,6 +947,37 @@ export function ExpenseFormModal({
                         />
                         {splitMode === "percent" && <span className="text-xs text-muted-foreground">%</span>}
                       </div>
+                    ) : isSelected && splitMode === "shares" ? (
+                      <div className="flex items-center gap-2">
+                        {parsedAmount > 0 && (
+                          <span className="text-[12px] tabular-nums text-muted-foreground">{formatCurrency(shareFor(m.userId), currency)}</span>
+                        )}
+                        <div className="flex items-center rounded-full border border-border">
+                          <button
+                            type="button"
+                            aria-label={`Fewer shares for ${m.displayName}`}
+                            onClick={() => {
+                              const cur = Math.max(0, parseFloat(customAmounts[m.userId] ?? "1") || 0);
+                              setCustomAmounts({ ...customAmounts, [m.userId]: String(Math.max(0, cur - 1)) });
+                            }}
+                            className="flex h-8 w-8 items-center justify-center text-muted-foreground"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-5 text-center text-[13px] font-semibold tabular-nums">{customAmounts[m.userId] ?? "1"}</span>
+                          <button
+                            type="button"
+                            aria-label={`More shares for ${m.displayName}`}
+                            onClick={() => {
+                              const cur = Math.max(0, parseFloat(customAmounts[m.userId] ?? "1") || 0);
+                              setCustomAmounts({ ...customAmounts, [m.userId]: String(cur + 1) });
+                            }}
+                            className="flex h-8 w-8 items-center justify-center text-muted-foreground"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     ) : isSelected && parsedAmount > 0 && splitMode === "equal" ? (
                       <span className="text-sm tabular-nums text-muted-foreground">{formatCurrency(shareFor(m.userId), currency)}</span>
                     ) : null}
@@ -916,14 +986,32 @@ export function ExpenseFormModal({
               })}
             </div>
             {hasNegativeSplit && <p className="text-xs text-destructive">Split amounts cannot be negative</p>}
-            {splitMode === "custom" && !hasNegativeSplit && !customValid && (
-              <p className="text-xs text-destructive">
-                {formatCurrency(customSum, currency)} of {formatCurrency(parsedAmount, currency)} assigned
-              </p>
-            )}
-            {splitMode === "percent" && !hasNegativeSplit && !customValid && (
-              <p className="text-xs text-destructive">{customSum.toFixed(0)}% of 100% assigned</p>
-            )}
+            {(splitMode === "custom" || splitMode === "percent") && !hasNegativeSplit && !customValid && parsedAmount > 0 && (() => {
+              const target = splitMode === "custom" ? parsedAmount : 100;
+              const left = Math.round((target - customSum) * 100) / 100;
+              const emptyIds = Array.from(selectedMembers).filter((uid) => !(parseFloat(customAmounts[uid] || "0") > 0));
+              const fillRest = () => {
+                if (emptyIds.length === 0 || left <= 0) return;
+                const parts = splitByWeights(left, emptyIds, emptyIds.map(() => 1));
+                const next = { ...customAmounts };
+                for (const p of parts) next[p.user_id] = splitMode === "custom" ? p.share_amount.toFixed(2) : String(p.share_amount);
+                setCustomAmounts(next);
+              };
+              return (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2">
+                  <span className={cn("text-[12px]", left < 0 ? "text-destructive" : "text-muted-foreground")}>
+                    {left < 0
+                      ? `${splitMode === "custom" ? formatCurrency(-left, currency) : `${-left}%`} over the total`
+                      : `${splitMode === "custom" ? formatCurrency(left, currency) : `${left}%`} left to assign`}
+                  </span>
+                  {left > 0 && emptyIds.length > 0 && (
+                    <button type="button" onClick={fillRest} className="text-[12px] font-semibold text-[#0D9488]">
+                      Split rest equally
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </>
         )}
       </div>
@@ -932,9 +1020,11 @@ export function ExpenseFormModal({
       {looksLikeSettlement && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-800 p-3">
           <Lightbulb className="h-4 w-4 text-amber-600 shrink-0" />
-          <p className="flex-1 text-xs text-amber-800 dark:text-amber-300">Looks like you're paying someone back. Mark as a settlement?</p>
-          <Button type="button" size="sm" variant="outline" className="h-8 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" onClick={handleAcceptSettlement}>Yes</Button>
-          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground" onClick={() => setSettlementDismissed(true)}>No</Button>
+          <p className="flex-1 text-xs text-amber-800 dark:text-amber-300">
+            Is this you paying {soleRecipientName} back? Repayments settle balances and don't count as trip spending.
+          </p>
+          <Button type="button" size="sm" variant="outline" className="h-8 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" onClick={handleAcceptSettlement}>Repayment</Button>
+          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground" onClick={() => setSettlementDismissed(true)}>Expense</Button>
         </div>
       )}
 

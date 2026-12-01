@@ -52,7 +52,7 @@ function FlightVisual({ data }: { data: Record<string, unknown> }) {
   const arr = str(data.arrival_time);
   const ref = str(data.booking_reference);
   return (
-    <div className="mt-2.5 rounded-xl bg-muted/50 p-3 ring-1 ring-border">
+    <div className="mt-2.5 rounded-xl bg-muted/45 p-3">
       <div className="flex items-center gap-2">
         <div className="min-w-0">
           <p className="text-[22px] font-bold leading-none tracking-tight text-foreground">{from?.code ?? "—"}</p>

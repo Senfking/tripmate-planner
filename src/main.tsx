@@ -74,9 +74,25 @@ if ("serviceWorker" in navigator) {
   } else {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/service-worker.js", { updateViaCache: "none" }).then((reg) => {
-        let lastSwCheck = 0;
+        // iOS standalone PWAs resume from memory instead of relaunching, so a
+        // new deploy is never picked up unless we look for it. Check on
+        // resume (at most every 5 min). When a new worker takes control,
+        // don't reload immediately (that wiped half-filled forms before);
+        // reload the next time the user returns to the app instead.
+        let lastSwCheck = Date.now();
+        let updateReady = false;
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (hadController) updateReady = true;
+        });
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible" && Date.now() - lastSwCheck > 3600000) {
+          if (document.visibilityState !== "visible") return;
+          if (updateReady) {
+            updateReady = false;
+            window.location.reload();
+            return;
+          }
+          if (Date.now() - lastSwCheck > 5 * 60 * 1000) {
             lastSwCheck = Date.now();
             reg.update().catch(() => {});
           }
