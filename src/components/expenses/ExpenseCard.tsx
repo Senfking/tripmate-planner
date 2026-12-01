@@ -79,14 +79,11 @@ export function ExpenseCard({
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[rgba(13,148,136,0.03)] active:bg-[rgba(13,148,136,0.05)]"
       >
-        <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: cat.soft }}
-        >
-          <Icon className="h-[18px] w-[18px]" style={{ color: cat.color }} />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+          <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14.5px] font-semibold leading-snug text-foreground">{expense.title}</p>
+          <p className="truncate text-[14.5px] font-medium leading-snug text-foreground">{expense.title}</p>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
             {isSettlement
               ? `${payer?.displayName || "Someone"} paid back`
@@ -96,13 +93,13 @@ export function ExpenseCard({
         <div className="shrink-0 text-right">
           {!isSettlement && isPayer && youLentAmount > 0 ? (
             <>
-              <p className="text-[14px] font-semibold tabular-nums text-emerald-600">+{formatCurrency(youLentAmount, expense.currency)}</p>
-              <p className="text-[11px] text-muted-foreground">you lent</p>
+              <p className="text-[14px] font-semibold tabular-nums text-foreground">{formatCurrency(youLentAmount, expense.currency)}</p>
+              <p className="text-[11px] font-medium text-emerald-600">you lent</p>
             </>
           ) : !isSettlement && !isPayer && mySplit ? (
             <>
-              <p className="text-[14px] font-semibold tabular-nums text-orange-600">−{formatCurrency(mySplit.share_amount, expense.currency)}</p>
-              <p className="text-[11px] text-muted-foreground">you owe</p>
+              <p className="text-[14px] font-semibold tabular-nums text-foreground">{formatCurrency(mySplit.share_amount, expense.currency)}</p>
+              <p className="text-[11px] font-medium text-orange-600">you owe</p>
             </>
           ) : (
             <>

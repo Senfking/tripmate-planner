@@ -34,17 +34,10 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
   other: File,
 };
 
-const TYPE_ICON_COLORS: Record<string, string> = {
-  flight: "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400",
-  hotel: "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
-  activity: "bg-green-50 text-green-600 dark:bg-green-950/40 dark:text-green-400",
-  transport: "bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400",
-  visa: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
-  insurance: "bg-pink-50 text-pink-600 dark:bg-pink-950/40 dark:text-pink-400",
-  payment: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
-  link: "bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400",
-  other: "bg-slate-100 text-slate-500 dark:bg-slate-800/40 dark:text-slate-400",
-};
+// Neutral outline chips for every type: the type is carried by the icon
+// shape, not by colour, so the list reads calm and consistent.
+const NEUTRAL_ICON = "border border-border bg-background text-muted-foreground";
+const TYPE_ICON_COLORS: Record<string, string> = new Proxy({}, { get: () => NEUTRAL_ICON });
 
 const ALL_TYPES = [
   { value: "flight", label: "Flight" },
@@ -275,7 +268,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
         {/* Compact row */}
         <div className="flex items-center gap-3 px-4 py-3.5">
           {/* Type icon */}
-          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconColor}`}>
+          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${iconColor}`}>
             <Icon className="h-4 w-4" />
           </div>
 

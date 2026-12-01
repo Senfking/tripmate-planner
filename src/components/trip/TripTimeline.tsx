@@ -20,10 +20,10 @@ type Item = {
 };
 
 const KIND = {
-  flight: { icon: Plane, dot: "bg-sky-500", soft: "bg-sky-500/10 text-sky-600", line: "from-sky-400" },
-  hotel: { icon: Hotel, dot: "bg-amber-500", soft: "bg-amber-500/10 text-amber-600", line: "from-amber-400" },
-  activity: { icon: Ticket, dot: "bg-emerald-500", soft: "bg-emerald-500/10 text-emerald-600", line: "from-emerald-400" },
-  transport: { icon: Car, dot: "bg-violet-500", soft: "bg-violet-500/10 text-violet-600", line: "from-violet-400" },
+  flight: { icon: Plane },
+  hotel: { icon: Hotel },
+  activity: { icon: Ticket },
+  transport: { icon: Car },
 } as const;
 
 /** Bookings with a usable date, in chronological order. */
@@ -72,8 +72,8 @@ function Detail({ item }: { item: Item }) {
       <div className="mt-1.5 flex items-center gap-2 text-[13px]">
         <span className="font-bold tracking-tight text-foreground">{from?.code ?? from?.city ?? "?"}</span>
         {dep && <span className="text-muted-foreground tabular-nums">{dep}</span>}
-        <span className="relative mx-0.5 h-px flex-1 border-t border-dashed border-sky-300">
-          <Plane className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-card text-sky-500" />
+        <span className="relative mx-0.5 h-px flex-1 border-t border-dashed border-border">
+          <Plane className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-card text-muted-foreground" />
         </span>
         <span className="font-bold tracking-tight text-foreground">{to?.code ?? to?.city ?? "?"}</span>
         {arr && <span className="text-muted-foreground tabular-nums">{arr}</span>}
@@ -114,10 +114,10 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
 
   if (items.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#0D9488]/30 bg-[#0D9488]/[0.03] p-4">
+      <div className="rounded-2xl border border-dashed border-border bg-card p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0D9488]/10">
-            <Plane className="h-5 w-5 rotate-45 text-[#0D9488]" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card">
+            <Plane className="h-[18px] w-[18px] rotate-45 text-foreground" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold text-foreground">Your trip timeline</p>
@@ -159,8 +159,11 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
               <button type="button" onClick={onOpenBookings} className="flex w-full gap-3 py-2.5 text-left">
                 {/* Rail */}
                 <span className="relative flex w-9 shrink-0 justify-center">
-                  <span className={cn("relative z-10 flex h-9 w-9 items-center justify-center rounded-xl", k.soft)}>
-                    <Icon className={cn("h-[18px] w-[18px]", item.kind === "flight" && "rotate-45")} />
+                  <span className={cn(
+                    "relative z-10 flex h-9 w-9 items-center justify-center rounded-full border bg-card",
+                    idx === 0 ? "border-[#0D9488] text-[#0D9488]" : "border-border text-muted-foreground",
+                  )}>
+                    <Icon className={cn("h-4 w-4", item.kind === "flight" && "rotate-45")} strokeWidth={1.75} />
                   </span>
                   {!last && <span className="absolute left-1/2 top-10 -bottom-3 w-px -translate-x-1/2 bg-border" />}
                 </span>
@@ -177,7 +180,7 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-[14.5px] font-semibold text-foreground">{item.title}</span>
+                  <span className="mt-0.5 block truncate text-[14.5px] font-medium text-foreground">{item.title}</span>
                   <Detail item={item} />
                 </span>
               </button>

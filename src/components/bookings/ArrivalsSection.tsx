@@ -378,8 +378,8 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
       onClick={() => setOpen(true)}
       className="w-full flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-all hover:shadow-sm active:opacity-80 group"
     >
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D9488]/20 to-[#E07A5F]/10">
-        <Plane className="h-5 w-5 text-[#0D9488]" />
+      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+        <Plane className="h-4 w-4 text-foreground" strokeWidth={1.75} />
         {todayCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white ring-2 ring-background">
             {todayCount}

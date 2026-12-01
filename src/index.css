@@ -58,15 +58,15 @@ html.dark, html.dark body, html.dark #root {
 
 @layer base {
   :root {
-    --background: 210 40% 96%;
-    --foreground: 176 61% 19%;
+    --background: 220 20% 97%;
+    --foreground: 222 28% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 176 61% 19%;
-    --card-border: 167 85% 89%;
+    --card-foreground: 222 28% 14%;
+    --card-border: 220 14% 91%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 176 61% 19%;
+    --popover-foreground: 222 28% 14%;
 
     --primary: 175 84% 32%;
     --primary-foreground: 0 0% 100%;
@@ -77,14 +77,14 @@ html.dark, html.dark body, html.dark #root {
     --muted: 210 20% 93%;
     --muted-foreground: 220 9% 46%;
 
-    --accent: 167 85% 89%;
-    --accent-foreground: 176 61% 19%;
+    --accent: 174 40% 94%;
+    --accent-foreground: 175 84% 24%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 167 85% 89%;
-    --input: 167 40% 85%;
+    --border: 220 14% 91%;
+    --input: 220 13% 86%;
     --ring: 175 84% 32%;
 
     --radius: 0.75rem;
