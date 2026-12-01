@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useExpenses, ExpenseRow } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { calcNetBalances, calcSettlements, convertAmount, formatCurrency, fxSnapshotOf } from "@/lib/settlementCalc";
+import { categoryMeta } from "@/lib/expenseCategories";
 import { SettlementCurrencyPicker } from "./SettlementCurrencyPicker";
 import { BalancesSummary } from "./BalancesSummary";
 import { SettleUpSection, SettlementProgress } from "./SettleUpSection";
@@ -64,7 +65,8 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
   const [balancesOpen, setBalancesOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   
-  const [scanning, setScanning] = useState(false);
+  const scanning = false;
+  const [pendingReceipt, setPendingReceipt] = useState<File | null>(null);
   const [csvLoading, setCsvLoading] = useState(false);
   const receiptCameraRef = useRef<HTMLInputElement>(null);
   const receiptFileRef = useRef<HTMLInputElement>(null);
@@ -99,48 +101,18 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
     }
   }, [location.state]);
 
-  const handleReceiptScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Photo picked from a "Scan receipt" button: open the sheet with the file;
+  // ExpenseFormModal compresses, scans and animates it (same flow everywhere).
+  const handleReceiptScan = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
     e.target.value = "";
-    setScanning(true);
-    try {
-      const reader = new FileReader();
-      const base64 = await new Promise<string>((resolve) => {
-        reader.onload = () => resolve((reader.result as string).split(",")[1]);
-        reader.readAsDataURL(file);
-      });
-      const { data, error } = await supabase.functions.invoke("scan-receipt", {
-        body: { image: base64 },
-      });
-      if (error || data?.error) throw new Error(data?.message || "Scan failed");
-      trackEvent("ai_receipt_scan", { success: true });
-      // Pre-fill the expense form with scanned data
-      const scanned = data?.result || data;
-      setEditingExpense({
-        id: "",
-        title: scanned.title || scanned.merchant || "",
-        amount: scanned.amount || 0,
-        currency: scanned.currency || settlementCurrency,
-        category: scanned.category || "other",
-        payer_id: user?.id || "",
-        trip_id: tripId,
-        incurred_on: scanned.date || new Date().toISOString().slice(0, 10),
-        notes: scanned.notes || null,
-        itinerary_item_id: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      } as ExpenseRow);
-      lastScanWasReceipt.current = true;
-      setFormOpen(true);
-      toast.success("Receipt scanned - review the details");
-    } catch (err: any) {
-      toast.error(friendlyErrorMessage(err, "Failed to scan receipt"));
-      trackEvent("ai_receipt_scan", { success: false });
-    } finally {
-      setScanning(false);
-    }
+    if (!file) return;
+    setEditingExpense(null);
+    setPendingReceipt(file);
+    lastScanWasReceipt.current = true;
+    setFormOpen(true);
   };
+
 
   const profileMap = useMemo(
     () => Object.fromEntries(members.map((m) => [m.userId, m.displayName])),
@@ -271,6 +243,25 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
       }));
   }, [expenses]);
 
+  // Spend per category in the settlement currency (frozen FX), for the breakdown bar.
+  const categoryTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const e of expenses) {
+      if (e.category === "settlement") continue;
+      const v = convertAmount(Number(e.amount), e.currency, settlementCurrency, settlementCurrency, rates, fxSnapshotOf(e));
+      if (v == null) continue;
+      const key = categoryMeta(e.category).value;
+      totals.set(key, (totals.get(key) ?? 0) + v);
+    }
+    const sum = Array.from(totals.values()).reduce((a, b) => a + b, 0);
+    return {
+      sum,
+      parts: Array.from(totals.entries())
+        .map(([key, value]) => ({ meta: categoryMeta(key), value, pct: sum > 0 ? value / sum : 0 }))
+        .sort((a, b) => b.value - a.value),
+    };
+  }, [expenses, rates, settlementCurrency]);
+
   const { totalExpenses, nonSettlementCount } = useMemo(() => {
     let total = 0;
     let count = 0;
@@ -299,7 +290,7 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
       <div className="space-y-4">
         {/* Hero card skeleton — uses the real teal gradient with translucent placeholders */}
         <div
-          className="relative overflow-hidden py-6 text-center mx-0"
+          className="rx-fade-up relative mx-0 overflow-hidden"
           style={{
             background: "linear-gradient(150deg, #0f766e 0%, #0D9488 45%, #0891b2 100%)",
             borderRadius: 20,
@@ -475,91 +466,79 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
             }}
           />
 
-          {members.length <= 1 ? (
-            <div className="relative flex flex-col items-center gap-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">Total spent</p>
-              <p className="text-[34px] font-extrabold text-white tracking-tight leading-none mt-1 tabular-nums">
-                {totalExpenses != null ? formatCurrency(totalExpenses, settlementCurrency) : "€0.00"}
-              </p>
-              <button
-                onClick={() => setInviteOpen(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 px-4 py-2 text-[12px] font-semibold text-white/70 transition-colors"
-              >
-                <Users className="h-3.5 w-3.5" />
-                Invite friends to split
-              </button>
-            </div>
-          ) : heroData.type === "settled" ? (
-            <div className="relative flex flex-col items-center gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">Balance</p>
-              <CheckCircle2 className="h-10 w-10 text-white" />
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/60">
-                <span className="h-1.5 w-1.5 rounded-full bg-white/40" />
-                All settled
-              </span>
-            </div>
-          ) : heroData.type === "owe" ? (
-            <div className="relative">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">You owe</p>
-              <p className="text-[34px] font-extrabold text-white tracking-tight leading-none mt-1.5 tabular-nums">
-                {formatCurrency(heroData.amount, settlementCurrency)}
-              </p>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-orange-400/15 px-2.5 py-1 text-[11px] font-semibold text-orange-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-orange-300" />
-                {heroData.subline}
-              </span>
-              <div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="mt-3 h-8 px-4 text-[12px] bg-white/15 hover:bg-white/25 text-white border-0"
-                  onClick={() => setSettleOpen(true)}
+          <div className="relative px-5 pt-5 pb-4 text-left">
+            {members.length <= 1 ? (
+              <>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">Total spent</p>
+                <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-white tabular-nums">
+                  {totalExpenses != null ? formatCurrency(totalExpenses, settlementCurrency) : formatCurrency(0, settlementCurrency)}
+                </p>
+                <button
+                  onClick={() => setInviteOpen(true)}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white/85 transition-colors hover:bg-white/25"
                 >
-                  Settle up
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="relative">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">You're owed</p>
-              <p className="text-[34px] font-extrabold text-white tracking-tight leading-none mt-1.5 tabular-nums">
-                {formatCurrency(heroData.amount, settlementCurrency)}
-              </p>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-                {heroData.subline}
-              </span>
-              {settlements.length > 0 && (
-                <div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="mt-3 h-8 px-4 text-[12px] bg-white/15 hover:bg-white/25 text-white border-0"
-                    onClick={() => setSettleOpen(true)}
-                  >
-                    Settle up
-                  </Button>
+                  <Users className="h-3.5 w-3.5" />
+                  Invite friends to split
+                </button>
+              </>
+            ) : heroData.type === "settled" ? (
+              <>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">Balance</p>
+                <p className="mt-1.5 flex items-center gap-2 text-[28px] font-extrabold leading-none tracking-tight text-white">
+                  <CheckCircle2 className="h-7 w-7" /> All settled up
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: heroData.type === "owe" ? "#fecaca" : "#a7f3d0" }}>
+                  {heroData.type === "owe" ? "You owe" : "You're owed"}
+                </p>
+                <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight text-white tabular-nums">
+                  {formatCurrency(heroData.amount, settlementCurrency)}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${heroData.type === "owe" ? "bg-orange-400/20 text-orange-100" : "bg-emerald-400/20 text-emerald-100"}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${heroData.type === "owe" ? "bg-orange-300" : "bg-emerald-300"}`} />
+                    {heroData.subline}
+                  </span>
+                  {(heroData.type === "owe" || settlements.length > 0) && (
+                    <button
+                      onClick={() => setSettleOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-semibold text-[#0f766e] shadow-sm transition-transform active:scale-95"
+                    >
+                      Settle up <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-              )}
-            </div>
-          )}
+              </>
+            )}
 
-          {members.length > 1 && (myStats.totalPaid > 0.005 || myStats.myShare > 0.005) && (
-            <div className="relative flex justify-center gap-3 mt-5 px-4">
-              <div className="bg-white/10 rounded-xl px-4 py-2.5 text-center min-w-[120px]">
-                <p className="text-[10px] uppercase tracking-wider font-medium text-white/40 mb-1">You paid</p>
-                <p className="text-[15px] font-bold text-white tabular-nums">
-                  {formatCurrency(myStats.totalPaid, settlementCurrency)}
-                </p>
-              </div>
-              <div className="bg-white/10 rounded-xl px-4 py-2.5 text-center min-w-[120px]">
-                <p className="text-[10px] uppercase tracking-wider font-medium text-white/40 mb-1">Your share</p>
-                <p className="text-[15px] font-bold text-white tabular-nums">
-                  {formatCurrency(myStats.myShare, settlementCurrency)}
-                </p>
-              </div>
-            </div>
-          )}
+            {members.length > 1 && (myStats.totalPaid > 0.005 || myStats.myShare > 0.005) && (
+              <p className="mt-3 text-[12px] text-white/70">
+                You paid <span className="font-semibold text-white tabular-nums">{formatCurrency(myStats.totalPaid, settlementCurrency)}</span>
+                <span className="mx-1.5 text-white/40">·</span>
+                Your share <span className="font-semibold text-white tabular-nums">{formatCurrency(myStats.myShare, settlementCurrency)}</span>
+              </p>
+            )}
+          </div>
+
+          {/* Primary actions live in the hero so adding is one tap away */}
+          <div className="relative grid grid-cols-2 gap-2 px-4 pb-4">
+            <button
+              type="button"
+              onClick={() => receiptCameraRef.current?.click()}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white text-[13.5px] font-semibold text-[#0D9488] shadow-sm transition-transform active:scale-[0.97]"
+            >
+              <Camera className="h-4 w-4" /> Scan receipt
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEditingExpense(null); setPendingReceipt(null); setFormOpen(true); }}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white/15 text-[13.5px] font-semibold text-white ring-1 ring-inset ring-white/25 transition-transform active:scale-[0.97]"
+            >
+              <Plus className="h-4 w-4" /> Add expense
+            </button>
+          </div>
         </div>
       )}
 
@@ -738,19 +717,16 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
             </button>
           </div>
 
-          {/* Hidden receipt inputs */}
-          <input ref={receiptCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleReceiptScan} />
-          <input ref={receiptFileRef} type="file" accept="image/*" className="hidden" onChange={handleReceiptScan} />
         </div>
-      ) : (
+      ) : !(canShowBalances && expenses.length > 0) ? (
         <Button
           className="w-full h-12 gap-2 text-[15px] font-semibold rounded-2xl"
-          onClick={() => { setEditingExpense(null); setFormOpen(true); }}
+          onClick={() => { setEditingExpense(null); setPendingReceipt(null); setFormOpen(true); }}
         >
           <Plus className="h-4.5 w-4.5" />
           Add Expense
         </Button>
-      )}
+      ) : null}
 
       {/* Expenses list - standalone (hidden when empty hero is shown) */}
       {!(expenses.length === 0 && isExpensesSuccess) && (
@@ -806,16 +782,32 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
                 {!ratesLoading && totalExpenses !== null && ` · ${formatCurrency(totalExpenses, settlementCurrency)}`}
               </span>
             </div>
+            {categoryTotals.parts.length > 0 && categoryTotals.sum > 0 && (
+              <div className="px-4 pb-3">
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                  {categoryTotals.parts.map((p, i) => (
+                    <span
+                      key={p.meta.value}
+                      className="rx-grow h-full origin-left"
+                      style={{ width: `${p.pct * 100}%`, backgroundColor: p.meta.color, animationDelay: `${i * 80}ms` }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                  {categoryTotals.parts.slice(0, 4).map((p) => (
+                    <span key={p.meta.value} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.meta.color }} />
+                      {p.meta.label}
+                      <span className="font-semibold text-foreground tabular-nums">{Math.round(p.pct * 100)}%</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             {groupedExpenses.map(({ date, items }) => (
               <div key={date}>
-                <div
-                  style={{
-                    background: "rgba(0,0,0,0.02)",
-                    padding: "6px 16px",
-                    borderBottom: "1px solid rgba(0,0,0,0.04)",
-                  }}
-                >
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: "rgba(0,0,0,0.35)" }}>
+                <div className="px-4 pb-1 pt-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
                     {(() => {
                       const [y, m, d] = date.split("-").map(Number);
                       return format(new Date(y, m - 1, d), "EEE d MMM");
@@ -854,9 +846,14 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
       )}
 
 
+      {/* Hidden receipt inputs (hero + empty state "Scan receipt") */}
+      <input ref={receiptCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleReceiptScan} />
+      <input ref={receiptFileRef} type="file" accept="image/*,.pdf,application/pdf" className="hidden" onChange={handleReceiptScan} />
+
       <ExpenseFormModal
         open={formOpen}
-        onOpenChange={(open) => { setFormOpen(open); if (!open) setEditingExpense(null); }}
+        onOpenChange={(open) => { setFormOpen(open); if (!open) { setEditingExpense(null); setPendingReceipt(null); } }}
+        initialReceipt={pendingReceipt}
         tripId={tripId}
         tripStartDate={trip?.tentative_start_date ?? null}
         tripEndDate={trip?.tentative_end_date ?? null}
@@ -867,7 +864,7 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
         editingExpense={editingExpense}
         editingSplits={editingSplits}
         onSave={async (data) => {
-          const isReceiptScan = lastScanWasReceipt.current && !data.id;
+          const isReceiptScan = (lastScanWasReceipt.current || !!pendingReceipt) && !data.id;
           lastScanWasReceipt.current = false;
           if (data.id) {
             await updateExpense.mutateAsync(data as any);

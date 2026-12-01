@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ExpenseRow, SplitRow, MemberProfile } from "@/hooks/useExpenses";
 import { useLineItemClaims } from "@/hooks/useLineItemClaims";
 import { convertAmount, formatCurrency, Rates, fxSnapshotOf } from "@/lib/settlementCalc";
+import { categoryMeta } from "@/lib/expenseCategories";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -13,15 +14,6 @@ import {
 import { InlineExpenseHeader } from "./inline/InlineExpenseHeader";
 import { InlineLineItemList } from "./inline/InlineLineItemList";
 
-const CATEGORY_CONFIG: Record<string, { icon: typeof Utensils; label: string; iconColor: string; bgColor: string }> = {
-  food:          { icon: Utensils,       label: "Food & Drink",  iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  transport:     { icon: Car,            label: "Transport",     iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  accommodation: { icon: Hotel,          label: "Accommodation", iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  activities:    { icon: Ticket,         label: "Activities",    iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  shopping:      { icon: ShoppingBag,    label: "Shopping",      iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  settlement:    { icon: ArrowLeftRight, label: "Settlement",    iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-  other:         { icon: MoreHorizontal, label: "Other",         iconColor: "#0D9488", bgColor: "rgba(13,148,136,0.08)" },
-};
 
 interface Props {
   expense: ExpenseRow;
@@ -64,7 +56,7 @@ export function ExpenseCard({
     }
   };
 
-  const cat = CATEGORY_CONFIG[expense.category] || CATEGORY_CONFIG.other;
+  const cat = categoryMeta(expense.category);
   const Icon = cat.icon;
   const payer = members.find((m) => m.userId === expense.payer_id);
   const isSettlement = expense.category === "settlement";
@@ -81,49 +73,43 @@ export function ExpenseCard({
   return (
     <div
       className={`overflow-hidden transition-colors duration-150 ${isNew ? "animate-realtime-flash" : ""}`}
-      style={{ borderBottom: "1px solid rgba(0,0,0,0.05)" }}
+      style={{ borderBottom: "1px solid rgba(0,0,0,0.04)" }}
     >
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full text-left flex items-center gap-3 hover:bg-[rgba(13,148,136,0.03)] transition-colors"
-        style={{ padding: "14px 16px" }}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[rgba(13,148,136,0.03)] active:bg-[rgba(13,148,136,0.05)]"
       >
         <div
-          className="h-8 w-8 rounded-full flex items-center justify-center shrink-0"
-          style={{ backgroundColor: "rgba(13,148,136,0.08)", border: "1px solid rgba(13,148,136,0.12)" }}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+          style={{ backgroundColor: cat.soft }}
         >
-          <Icon className="h-4 w-4" style={{ color: cat.iconColor }} />
+          <Icon className="h-[18px] w-[18px]" style={{ color: cat.color }} />
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-[15px] leading-snug line-clamp-2 text-foreground">{expense.title}</p>
-              <p className="text-[12px] text-muted-foreground mt-0.5">
-                {payer?.displayName || "Unknown"}
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              {!isSettlement && isPayer && youLentAmount > 0 ? (
-                <>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#0D9488" }}>you lent</p>
-                  <p className="text-[17px] font-bold text-foreground tabular-nums">{formatCurrency(youLentAmount, expense.currency)}</p>
-                  {youLentAmount !== expense.amount && (
-                    <p className="text-[11px] text-muted-foreground">total <span className="tabular-nums">{formatCurrency(expense.amount, expense.currency)}</span></p>
-                  )}
-                </>
-              ) : !isSettlement && !isPayer && mySplit ? (
-                <>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#EF4444" }}>you owe</p>
-                  <p className="text-[17px] font-bold text-foreground tabular-nums">{formatCurrency(mySplit.share_amount, expense.currency)}</p>
-                  {mySplit.share_amount !== expense.amount && (
-                    <p className="text-[11px] text-muted-foreground">total <span className="tabular-nums">{formatCurrency(expense.amount, expense.currency)}</span></p>
-                  )}
-                </>
-              ) : (
-                <p className="font-bold text-[15px] tabular-nums">{formatCurrency(expense.amount, expense.currency)}</p>
-              )}
-            </div>
-          </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14.5px] font-semibold leading-snug text-foreground">{expense.title}</p>
+          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+            {isSettlement
+              ? `${payer?.displayName || "Someone"} paid back`
+              : `${isPayer ? "You" : payer?.displayName || "Unknown"} paid ${formatCurrency(expense.amount, expense.currency)}`}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          {!isSettlement && isPayer && youLentAmount > 0 ? (
+            <>
+              <p className="text-[14px] font-semibold tabular-nums text-emerald-600">+{formatCurrency(youLentAmount, expense.currency)}</p>
+              <p className="text-[11px] text-muted-foreground">you lent</p>
+            </>
+          ) : !isSettlement && !isPayer && mySplit ? (
+            <>
+              <p className="text-[14px] font-semibold tabular-nums text-orange-600">−{formatCurrency(mySplit.share_amount, expense.currency)}</p>
+              <p className="text-[11px] text-muted-foreground">you owe</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[14px] font-semibold tabular-nums text-foreground">{formatCurrency(expense.amount, expense.currency)}</p>
+              <p className="text-[11px] text-muted-foreground">{isSettlement ? "settlement" : "not involved"}</p>
+            </>
+          )}
         </div>
       </button>
 
