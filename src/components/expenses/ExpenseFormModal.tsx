@@ -106,6 +106,9 @@ export function ExpenseFormModal({
   itineraryItems, usedCurrencies = [], editingExpense, editingSplits, onSave,
 }: Props) {
   const isMobile = useIsMobile();
+  // A prefill (itinerary cost, legacy scan) passes an expense with an empty
+  // id: show it as a new expense, not "Edit Expense".
+  const isEditing = !!editingExpense?.id;
   const { user } = useAuth();
 
   const [title, setTitle] = useState("");
@@ -600,7 +603,7 @@ export function ExpenseFormModal({
     try {
       // Upload receipt image if we have one
       let receiptPath: string | null = null;
-      if (receiptFile && !editingExpense) {
+      if (receiptFile && !isEditing) {
         try {
           const ext = receiptFile.name.split(".").pop() || "jpg";
           const fileName = `${crypto.randomUUID()}.${ext}`;
@@ -686,7 +689,7 @@ export function ExpenseFormModal({
       <input ref={galleryInputRef} type="file" accept="image/*,.pdf,application/pdf" className="hidden" onChange={handleScanReceipt} />
 
       {/* Receipt scan */}
-      {!editingExpense && (
+      {!isEditing && (
         <ReceiptScanPanel
           state={(scanning ? "scanning" : receiptFile && scanSummary ? "done" : scanError ? "error" : "idle") as ScanState}
           previewUrl={receiptPreview}
@@ -987,12 +990,12 @@ export function ExpenseFormModal({
           ? "Saving…"
           : !canSubmit && submitHint
           ? submitHint
-          : `${editingExpense ? "Save changes" : "Add expense"}${parsedAmount > 0 ? ` · ${formatCurrency(parsedAmount, currency)}` : ""}`}
+          : `${isEditing ? "Save changes" : "Add expense"}${parsedAmount > 0 ? ` · ${formatCurrency(parsedAmount, currency)}` : ""}`}
       </Button>
     </div>
   );
 
-  const modalTitle = editingExpense ? "Edit Expense" : "Add Expense";
+  const modalTitle = isEditing ? "Edit expense" : "Add expense";
 
   if (isMobile) {
     return (

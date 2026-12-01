@@ -20,7 +20,7 @@ import { MemberListSheet } from "@/components/trip/MemberListSheet";
 import { AttendanceInviteOverlay } from "@/components/trip/AttendanceInviteOverlay";
 import { TripDateEditor } from "@/components/trip/TripDateEditor";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { format } from "date-fns";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { useTripRealtime, type ConnectionStatus } from "@/hooks/useTripRealtime";
 import { toast } from "sonner";
 import { resolvePhoto, DEFAULT_TRIP_PHOTO } from "@/lib/tripPhoto";
@@ -627,6 +627,24 @@ export default function TripHome() {
   // both ends so a same-day trip reads "1 day". null when both dates are
   // missing (date-flexible trips) so we just hide the chip rather than
   // shipping a misleading "1 day" placeholder.
+  // Hero eyebrow: countdown before the trip, day counter during, "ended" after.
+  const tripPhase = (() => {
+    const start = trip?.tentative_start_date ? parseISO(trip.tentative_start_date) : null;
+    const end = trip?.tentative_end_date ? parseISO(trip.tentative_end_date) : start;
+    if (!start) return { label: "Trip", live: false };
+    const today = new Date();
+    const toStart = differenceInCalendarDays(start, today);
+    const toEnd = end ? differenceInCalendarDays(end, today) : toStart;
+    if (toStart > 1) return { label: `Starts in ${toStart} days`, live: false };
+    if (toStart === 1) return { label: "Starts tomorrow", live: false };
+    if (toEnd >= 0) {
+      const day = -toStart + 1;
+      const total = end ? differenceInCalendarDays(end, start) + 1 : null;
+      return { label: total ? `Day ${day} of ${total}` : "Happening now", live: true };
+    }
+    return { label: "Trip ended", live: false };
+  })();
+
   const numDays = (() => {
     const start = trip?.tentative_start_date;
     const end = trip?.tentative_end_date;
@@ -734,8 +752,14 @@ export default function TripHome() {
 
         {/* ─── TRIP HEADER (title overlay on hero image) ─── */}
         <div className="absolute inset-x-0 bottom-0 z-[4] px-6 pb-12 pointer-events-none md:max-w-[700px] md:mx-auto md:px-8">
-          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/70 mb-2">
-            Trip
+          <p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80">
+            {tripPhase.live && (
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+              </span>
+            )}
+            {tripPhase.label}
           </p>
           <h1
             className="text-[28px] lg:text-[32px] font-semibold text-white leading-[1.1]"

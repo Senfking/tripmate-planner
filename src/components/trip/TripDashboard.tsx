@@ -10,12 +10,12 @@ import {
   Plane, GripVertical, Check, ArrowUpDown, Camera, Plus,
 } from "lucide-react";
 import { QuickAddExpense } from "@/components/expenses/QuickAddExpense";
+import { TripTimeline } from "./TripTimeline";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { calcNetBalances, convertAmount, fxSnapshotOf } from "@/lib/settlementCalc";
 import { fetchEurRates, crossCalculateRates } from "@/lib/fetchCrossRates";
 import { SharedItemsSection } from "./SharedItemsSection";
 import { TravellersSection } from "./TravellersSection";
-import { resolvePhoto } from "@/lib/tripPhoto";
 import { TripBuilderFlow } from "@/components/trip-builder/TripBuilderFlow";
 import { Button } from "@/components/ui/button";
 import { ConciergePanel } from "@/components/concierge/ConciergePanel";
@@ -26,7 +26,7 @@ import {
   useSensor, useSensors, DragOverlay, type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy,
+  SortableContext, verticalListSortingStrategy,
   useSortable, arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -90,16 +90,6 @@ function BuilderWrapper({ tripId, onClose, onShare }: { tripId: string; onClose:
   );
 }
 
-const codeToCity: Record<string, string> = {
-  DPS: "Bali", DXB: "Dubai", JFK: "New York", LAX: "Los Angeles", LHR: "London",
-  CDG: "Paris", NRT: "Tokyo", SIN: "Singapore", BKK: "Bangkok", FCO: "Rome",
-  BCN: "Barcelona", AMS: "Amsterdam", IST: "Istanbul", HKG: "Hong Kong",
-  SYD: "Sydney", SFO: "San Francisco", MIA: "Miami", ORD: "Chicago",
-  ATL: "Atlanta", SEA: "Seattle", BOS: "Boston", ICN: "Seoul", DEL: "Delhi",
-  BOM: "Mumbai", KUL: "Kuala Lumpur", MEX: "Mexico City", GRU: "São Paulo",
-  EZE: "Buenos Aires", CPT: "Cape Town", CAI: "Cairo", DOH: "Doha",
-  LIS: "Lisbon", ATH: "Athens", VIE: "Vienna", PRG: "Prague", ZRH: "Zurich",
-};
 
 const HORIZONTAL_IDS = new Set(["decisions", "bookings"]);
 
@@ -194,7 +184,9 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
 
   // ─── Sortable section ordering (hooks must be before early returns) ───
   const STORAGE_KEY = `dashboard-order-${tripId}`;
-  const DEFAULT_ORDER = ["ai-hero", "expenses", "flights", "travellers", "decisions", "bookings", "itinerary", "packing"];
+  // "timeline" replaced the old "flights" card and absorbs the Bookings tile;
+  // stale ids in saved orders are dropped by the merge below.
+  const DEFAULT_ORDER = ["timeline", "expenses", "ai-hero", "decisions", "travellers", "itinerary", "packing"];
 
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
@@ -448,19 +440,6 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
     enabled: !!userId,
   });
 
-  let bookingsSummary: string;
-  if (attachments && attachments.length > 0) {
-    const typeCounts: Record<string, number> = {};
-    for (const a of attachments) typeCounts[a.type] = (typeCounts[a.type] || 0) + 1;
-    const parts: string[] = [];
-    if (typeCounts["flight"]) parts.push(`${typeCounts["flight"]} flight${typeCounts["flight"] > 1 ? "s" : ""}`);
-    if (typeCounts["hotel"]) parts.push(`${typeCounts["hotel"]} hotel${typeCounts["hotel"] > 1 ? "s" : ""}`);
-    const totalDocs = attachments.length;
-    parts.unshift(`${totalDocs} doc${totalDocs > 1 ? "s" : ""}`);
-    bookingsSummary = parts.join(" · ");
-  } else {
-    bookingsSummary = "No documents saved yet";
-  }
 
   // --- EXPENSES data ---
   const { data: expenses, isLoading: expensesLoading } = useQuery({
@@ -535,29 +514,6 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
     }, 0);
   }
 
-  // Flight card data — find the next upcoming flight by date
-  const flights = (attachments ?? []).filter((a) => a.type === "flight");
-  const sortedFlights = flights
-    .map((f) => ({ ...f, bd: f.booking_data as any }))
-    .filter((f) => f.bd?.flight_date || f.bd?.departure)
-    .sort((a, b) => {
-      const dateA = a.bd?.flight_date || "";
-      const dateB = b.bd?.flight_date || "";
-      return dateA.localeCompare(dateB);
-    });
-  const upcomingFlight = sortedFlights.find((f) => {
-    const d = f.bd?.flight_date;
-    return d ? new Date(d) >= today : true;
-  }) ?? sortedFlights[0] ?? null;
-  const nextFlight = upcomingFlight || (flights.length > 0 ? flights[0] : null);
-  const flightBookingData = (nextFlight as any)?.bd ?? (nextFlight?.booking_data as any);
-
-  // Extract airport codes from text like "Dubai (DXB)"
-  const extractCode = (text: string | undefined) => {
-    if (!text) return null;
-    const m = text.match(/\(([A-Z]{3})\)/);
-    return m ? m[1] : null;
-  };
 
   // OG image for bookings card
   const firstOgImage = (attachments ?? []).find((a) => a.og_image_url)?.og_image_url;
@@ -826,114 +782,52 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         );
       }
 
-      case "flights": {
-        if (!nextFlight) return null;
-        const depCode = extractCode(flightBookingData?.departure) || flightBookingData?.origin_code || "DEP";
-        const arrCode = extractCode(flightBookingData?.destination) || flightBookingData?.destination_code || "ARR";
-        const depCity = flightBookingData?.departure?.replace(/\s*\([A-Z]{3}\)/, "") || codeToCity[depCode] || "Origin";
-        const arrCity = flightBookingData?.destination?.replace(/\s*\([A-Z]{3}\)/, "") || codeToCity[arrCode] || "Destination";
-        const flightDateStr = flightBookingData?.flight_date || flightBookingData?.date;
-        const flightDate = flightDateStr ? new Date(flightDateStr) : null;
-        const flightCountdown = flightDate ? Math.ceil((flightDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
-        const provider = flightBookingData?.provider;
-        const depCityClean = depCity.split(",")[0].replace(/\s*\([A-Z]{3}\)/, "").trim();
-        const arrCityClean = arrCity.split(",")[0].replace(/\s*\([A-Z]{3}\)/, "").trim();
-        const depImg = resolvePhoto(depCityClean, [depCityClean]);
-        const arrImg = resolvePhoto(arrCityClean, [arrCityClean]);
-
+      case "timeline":
         return (
-          <button
-            onClick={() => navigate(`/app/trips/${tripId}/bookings`)}
-            className="w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all active:opacity-80 hover:shadow-md"
-          >
-            <div className="grid grid-cols-2 h-[90px]">
-              <div className="relative overflow-hidden">
-                <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #0D9488 0%, #0a7c72 100%)" }} />
-                <img src={depImg} alt={depCityClean} className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                <div className="absolute inset-0 bg-black/40" />
-                <span className="absolute inset-0 flex items-center justify-center text-white text-[18px] font-bold tracking-widest drop-shadow-md">
-                  {depCode}
-                </span>
-              </div>
-              <div className="relative overflow-hidden">
-                <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #065f58 0%, #044e48 100%)" }} />
-                <img src={arrImg} alt={arrCityClean} className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                <div className="absolute inset-0 bg-black/50" />
-                <span className="absolute inset-0 flex items-center justify-center text-white text-[18px] font-bold tracking-widest drop-shadow-md">
-                  {arrCode}
-                </span>
-              </div>
-            </div>
-            <div className="p-3.5 flex items-center justify-between">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Plane className="h-3.5 w-3.5 text-muted-foreground" />
-                  <p className="font-semibold text-[14px] text-foreground truncate">
-                    {depCity} → {arrCity}
-                  </p>
-                </div>
-                <p className="text-[12px] text-muted-foreground mt-0.5">
-                  {flightDate ? format(flightDate, "MMM d") : "Date TBD"}
-                  {provider && ` · ${provider}`}
-                </p>
-              </div>
-              {flightCountdown && flightCountdown > 0 && (
-                <span className="text-[12px] font-medium text-[#0D9488] border border-[#0D9488]/20 bg-[#0D9488]/5 rounded-full px-2.5 py-0.5 shrink-0">
-                  in {flightCountdown}d
-                </span>
-              )}
-            </div>
-          </button>
+          <TripTimeline
+            attachments={attachments as never}
+            loading={attachmentsLoading}
+            onOpenBookings={() => navigate(`/app/trips/${tripId}/bookings`)}
+            onAddBooking={() => navigate(`/app/trips/${tripId}/bookings`)}
+          />
         );
-      }
 
       case "decisions": {
         const pending = decisionsBadge.color === "amber";
-        const statusLabel = decisionsBadge.label === "Not started" ? "Nothing to vote on" : decisionsBadge.label;
+        if (pending) {
+          return (
+            <button
+              onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-3 text-left transition-transform active:scale-[0.99] dark:from-amber-950/30 dark:to-orange-950/20 dark:border-amber-900"
+            >
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                <Vote className="h-[18px] w-[18px]" />
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-amber-600 ring-1 ring-amber-200">
+                  {pendingVoteCount}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold text-amber-900 dark:text-amber-200">Your vote is needed</span>
+                <span className="block text-[12px] text-amber-700/80 dark:text-amber-300/80">
+                  {pendingVoteCount} open decision{pendingVoteCount === 1 ? "" : "s"} for the group
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-amber-500" />
+            </button>
+          );
+        }
+        // Nothing to act on: a quiet row so it doesn't compete with the cards above.
         return (
           <button
             onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
-            className={`relative flex h-full w-full flex-col rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98] ${
-              pending ? "border-amber-200 bg-amber-50/70" : "border-border bg-card shadow-[0_1px_8px_rgba(15,23,42,0.05)]"
-            }`}
+            className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
           >
-            <div className="flex items-center justify-between">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${pending ? "bg-amber-100" : "bg-[#0D9488]/10"}`}>
-                <Vote className={`h-[18px] w-[18px] ${pending ? "text-amber-600" : "text-[#0D9488]"}`} />
-              </span>
-              {pending && (
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">{pendingVoteCount}</span>
-              )}
-            </div>
-            <p className="mt-3 text-[14px] font-semibold text-foreground">Decisions</p>
-            <p className={`mt-0.5 text-[12px] ${pending ? "font-medium text-amber-700" : decisionsBadge.color === "teal" ? "text-[#0D9488]" : "text-muted-foreground"}`}>
-              {pending ? "Your vote is needed" : statusLabel}
-            </p>
-          </button>
-        );
-      }
-
-      case "bookings": {
-        const latest = [...(attachments ?? [])]
-          .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))[0];
-        const count = attachments?.length ?? 0;
-        return (
-          <button
-            onClick={() => navigate(`/app/trips/${tripId}/bookings`)}
-            className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-3.5 text-left shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98]"
-          >
-            <div className="flex items-center justify-between">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10">
-                <FileText className="h-[18px] w-[18px] text-sky-600" />
-              </span>
-              {count > 0 && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{count}</span>
-              )}
-            </div>
-            <p className="mt-3 text-[14px] font-semibold text-foreground">Bookings & docs</p>
-            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-              {latest?.title ? latest.title : count > 0 ? bookingsSummary : "Add flights, stays, tickets"}
-            </p>
+            <Vote className="h-4 w-4" />
+            <span className="text-[13px] font-medium">Group decisions</span>
+            <span className="text-[12px] text-muted-foreground/70">
+              · {decisionsBadge.label === "Not started" ? "nothing open" : decisionsBadge.label.toLowerCase()}
+            </span>
+            <ChevronRight className="ml-auto h-4 w-4" />
           </button>
         );
       }
@@ -968,7 +862,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
 
   // Filter out sections that render null
   const visibleOrder = sectionOrder.filter((id) => {
-    if (id === "flights" && !nextFlight) return false;
+    if (id === "bookings" || id === "flights") return false; // folded into "timeline"
     if (id === "itinerary" && !showItinerary) return false;
     return true;
   });
@@ -991,22 +885,12 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         >
           <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
             {visibleOrder.map((id) => {
-              if (id === "decisions" || id === "bookings") {
-                const otherId = id === "decisions" ? "bookings" : "decisions";
-                const isFirst = visibleOrder.indexOf(id) < visibleOrder.indexOf(otherId);
-                if (!isFirst) return null; // second card rendered by the first
-                const pairOrder = [id, otherId];
-                return (
-                  <SortableContext key="decisions-bookings-ctx" items={pairOrder} strategy={horizontalListSortingStrategy}>
-                    <div className="grid grid-cols-2 gap-3">
-                      <SortableSection id={id} editMode={editMode}>{renderSection(id)}</SortableSection>
-                      <SortableSection id={otherId} editMode={editMode}>{renderSection(otherId)}</SortableSection>
-                    </div>
-                  </SortableContext>
-                );
-              }
               return (
-                <SortableSection key={id} id={id} editMode={editMode}>{renderSection(id)}</SortableSection>
+                <SortableSection key={id} id={id} editMode={editMode}>
+                  <div className="rx-fade-up" style={{ animationDelay: `${Math.min(visibleOrder.indexOf(id), 6) * 60}ms` }}>
+                    {renderSection(id)}
+                  </div>
+                </SortableSection>
               );
             })}
           </SortableContext>

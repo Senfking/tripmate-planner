@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 
 type Data = Record<string, unknown> | null;
 
-const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+export const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-function parseDate(v: unknown) {
+export function parseDate(v: unknown) {
   const s = str(v);
   if (!s) return null;
   const d = parseISO(s);
@@ -14,7 +14,7 @@ function parseDate(v: unknown) {
 }
 
 /** "Dubai (DXB)" -> { code: "DXB", city: "Dubai" } */
-function splitPlace(v: unknown) {
+export function splitPlace(v: unknown) {
   const s = str(v);
   if (!s) return null;
   const m = s.match(/^(.*?)\s*\(([A-Z]{3})\)\s*$/);
