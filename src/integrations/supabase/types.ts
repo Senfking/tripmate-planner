@@ -743,12 +743,12 @@ export type Database = {
           notes: string | null
           payer_id: string | null
           receipt_image_path: string | null
+          settle_currency: string | null
+          settle_rate: number | null
           split_type: string
           title: string
           trip_id: string
           updated_at: string
-          settle_currency: string | null
-          settle_rate: number | null
         }
         ComputedFields: never
         Insert: {
@@ -764,12 +764,12 @@ export type Database = {
           notes?: string | null
           payer_id?: string | null
           receipt_image_path?: string | null
+          settle_currency?: string | null
+          settle_rate?: number | null
           split_type?: string
           title: string
           trip_id: string
           updated_at?: string
-          settle_currency?: string | null
-          settle_rate?: number | null
         }
         Update: {
           amount?: number
@@ -784,12 +784,12 @@ export type Database = {
           notes?: string | null
           payer_id?: string | null
           receipt_image_path?: string | null
+          settle_currency?: string | null
+          settle_rate?: number | null
           split_type?: string
           title?: string
           trip_id?: string
           updated_at?: string
-          settle_currency?: string | null
-          settle_rate?: number | null
         }
         Relationships: [
           {
@@ -869,6 +869,28 @@ export type Database = {
           screenshot_url?: string | null
           status?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      fx_daily_rates: {
+        Row: {
+          currency: string
+          per_eur: number
+          rate_date: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          per_eur: number
+          rate_date: string
+          source?: string
+        }
+        Update: {
+          currency?: string
+          per_eur?: number
+          rate_date?: string
+          source?: string
         }
         Relationships: []
       }
@@ -2104,6 +2126,10 @@ export type Database = {
       }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
+        Returns: number
+      }
+      fx_per_eur: {
+        Args: { p_currency: string; p_date: string }
         Returns: number
       }
       generate_trip_code: { Args: Record<PropertyKey, never>; Returns: string }
