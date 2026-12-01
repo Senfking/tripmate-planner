@@ -9,8 +9,6 @@ type PublicHeroHeaderProps = {
 const topBarStyle = {
   paddingTop: "calc(env(safe-area-inset-top, 0px) + 18px)",
   paddingBottom: 24,
-  background:
-    "linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 60%, rgba(0,0,0,0) 100%)",
 };
 
 const logoStyle = { top: "calc(env(safe-area-inset-top, 0px) + 18px)" };
