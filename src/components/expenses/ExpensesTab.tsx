@@ -14,8 +14,9 @@ import { ExpenseCard } from "./ExpenseCard";
 import { ExpenseFormModal } from "./ExpenseFormModal";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
-import { Plus, AlertTriangle, Loader2, ChevronRight, CheckCircle2, Info, RotateCcw, Camera, Upload, Sparkles, Users, Download, Settings2, WifiOff, Receipt, Scan, Wallet } from "lucide-react";
+import { Plus, AlertTriangle, Loader2, ChevronRight, CheckCircle2, Info, RotateCcw, Camera, Upload, Sparkles, Users, Download, Settings2, WifiOff, Receipt, Scan, Wallet, CloudOff, CircleAlert } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useOutboxActions } from "@/hooks/useExpenseOutbox";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { format, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +40,9 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
     cachedCurrencyCodes, itineraryItems, isLoading, isError, refetch,
     isFetchingExpenses, isExpensesSuccess,
     updateSettlementCurrency, addExpense, updateExpense, deleteExpense,
+    syncStates, syncErrors, pendingCount, failedCount,
   } = useExpenses(tripId);
+  const outboxActions = useOutboxActions();
 
   const { data: trip } = useQuery({
     queryKey: ["trip", tripId],
@@ -375,12 +378,31 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
 
   return (
     <div className="space-y-4">
-      {!isOnline && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <WifiOff className="h-3.5 w-3.5 shrink-0" />
-          <span>You're offline — showing last synced data. Balances may be out of date.</span>
+      {failedCount > 0 ? (
+        <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
+          <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 text-[13px] leading-snug text-foreground">
+            {failedCount === 1 ? "1 expense couldn't sync." : `${failedCount} expenses couldn't sync.`}
+            <span className="text-muted-foreground"> It's still on your phone.</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => outboxActions.retry()}
+            disabled={!isOnline}
+            className="h-10 shrink-0 rounded-full px-3 text-[13px] font-semibold text-[#0D9488] transition-colors hover:bg-[#0D9488]/10 active:opacity-80 disabled:opacity-40"
+          >
+            Try again
+          </button>
         </div>
-      )}
+      ) : !isOnline ? (
+        <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
+          <WifiOff className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <p className="text-[13px] leading-snug text-foreground">
+            You're offline.
+            <span className="text-muted-foreground"> New expenses save on your phone and sync when you're back.</span>
+          </p>
+        </div>
+      ) : null}
       {/* Balance hero - teal gradient card */}
       {canShowBalances && expenses.length > 0 && (
         <div
@@ -511,6 +533,13 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
                   )}
                 </div>
               </>
+            )}
+
+            {pendingCount > 0 && (
+              <p className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-white/80">
+                <CloudOff className="h-3.5 w-3.5 shrink-0" />
+                {members.length > 1 ? "Includes" : "Total includes"} {pendingCount === 1 ? "1 expense" : `${pendingCount} expenses`} not synced yet
+              </p>
             )}
 
             {members.length > 1 && (myStats.totalPaid > 0.005 || myStats.myShare > 0.005) && (
@@ -828,8 +857,18 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
                       rates={rates}
                       itineraryItems={itineraryItems}
                       isNew={newItemIds?.has(exp.id)}
+                      syncState={syncStates[exp.id]}
+                      syncError={syncErrors[exp.id]}
+                      onRetrySync={() => outboxActions.retry(exp.id)}
                       onEdit={(e) => { setEditingExpense(e); setFormOpen(true); }}
-                      onDelete={(id) => deleteExpense.mutate(id)}
+                      onDelete={(id) => {
+                        if (syncStates[id]) {
+                          if (outboxActions.discard(id)) toast.success("Expense deleted");
+                          else toast.error("It's syncing right now. Try again in a moment.");
+                        } else {
+                          deleteExpense.mutate(id);
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -867,31 +906,21 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
           const isReceiptScan = (lastScanWasReceipt.current || !!pendingReceipt) && !data.id;
           lastScanWasReceipt.current = false;
           if (data.id) {
-            await updateExpense.mutateAsync(data as any);
+            const { receipt_file: _unused, ...update } = data;
+            await updateExpense.mutateAsync(update as Parameters<typeof updateExpense.mutateAsync>[0]);
           } else {
-            const result = await addExpense.mutateAsync({ ...data, trip_id: tripId } as any);
-            // After saving a receipt-scanned expense, offer cross-link if we have title + date
-            if (isReceiptScan && data.title && data.incurred_on) {
-              // Need to get the new expense id - fetch the latest expense matching
-              const { data: latest } = await supabase
-                .from("expenses")
-                .select("id")
-                .eq("trip_id", tripId)
-                .eq("title", data.title)
-                .eq("incurred_on", data.incurred_on)
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .single();
-              if (latest?.id) {
-                setCrossLinkData({
-                  expenseId: latest.id,
-                  title: data.title,
-                  date: data.incurred_on,
-                  amount: data.amount,
-                  currency: data.currency,
-                  category: data.category,
-                });
-              }
+            const result = await addExpense.mutateAsync({ ...data, trip_id: tripId } as Parameters<typeof addExpense.mutateAsync>[0]);
+            // After a scanned receipt is saved, offer to link it to the
+            // itinerary. Only once it is on the server: the link is a server write.
+            if (isReceiptScan && !result.queued && data.title && data.incurred_on) {
+              setCrossLinkData({
+                expenseId: result.id,
+                title: data.title,
+                date: data.incurred_on,
+                amount: data.amount,
+                currency: data.currency,
+                category: data.category,
+              });
             }
           }
         }}

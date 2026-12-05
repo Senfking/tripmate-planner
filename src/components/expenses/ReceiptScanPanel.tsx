@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Camera, Check, FileText, ImageUp, RefreshCw, Sparkles, TriangleAlert, X } from "lucide-react";
+import { Camera, Check, FileText, ImageUp, RefreshCw, Sparkles, TriangleAlert, WifiOff, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type ScanState = "idle" | "scanning" | "done" | "error";
+/** "unread": photo kept but not read (no signal). It uploads with the expense. */
+export type ScanState = "idle" | "scanning" | "done" | "error" | "unread";
 
 const STEPS = ["Uploading", "Reading text", "Finding items", "Checking totals"];
 // Rough timings of a typical scan; the last step holds until the result lands.
@@ -16,6 +17,8 @@ type Props = {
   onCamera: () => void;
   onUpload: () => void;
   onRemove: () => void;
+  /** Offered in the "unread" state once there is signal again. */
+  onReadNow?: () => void;
 };
 
 function Thumb({ previewUrl, className }: { previewUrl: string | null; className?: string }) {
@@ -33,7 +36,7 @@ function Thumb({ previewUrl, className }: { previewUrl: string | null; className
   );
 }
 
-export function ReceiptScanPanel({ state, previewUrl, summary, errorMessage, onCamera, onUpload, onRemove }: Props) {
+export function ReceiptScanPanel({ state, previewUrl, summary, errorMessage, onCamera, onUpload, onRemove, onReadNow }: Props) {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -97,6 +100,35 @@ export function ReceiptScanPanel({ state, previewUrl, summary, errorMessage, onC
             </ol>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (state === "unread") {
+    return (
+      <div className="rx-done-in flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pr-1.5">
+        <Thumb previewUrl={previewUrl} className="h-14 w-11 shrink-0 rounded-lg" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            Photo saved
+          </p>
+          <p className="text-[12px] leading-snug text-muted-foreground">
+            {onReadNow ? "You're back online." : "No signal to read it. Enter the amount below."}
+          </p>
+        </div>
+        {onReadNow && (
+          <button
+            type="button"
+            onClick={onReadNow}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[#0D9488] transition-colors hover:bg-[#0D9488]/10 active:scale-95"
+          >
+            <Sparkles className="h-4 w-4" /> Read it
+          </button>
+        )}
+        <button type="button" onClick={onRemove} className="rounded-full p-2.5 text-muted-foreground transition-colors hover:bg-muted active:scale-95" aria-label="Remove receipt">
+          <X className="h-4 w-4" />
+        </button>
       </div>
     );
   }

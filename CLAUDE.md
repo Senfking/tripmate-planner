@@ -57,6 +57,8 @@
 - React Query list queries that users see after tab switches should set `placeholderData: keepPreviousData` so transient state resets don't flash skeletons over loaded data.
 - A React Query key must always map to the same data shape. `["trip", tripId]` is shared by TripSection, TripHome, AdminTab, ExpensesTab, TripOnboarding and useTripBuilderDefaults — every one must `select("*")`. A narrower select under a shared key overwrites the cache with a partial row (no `id`), which once broke adding expenses ("trip context is missing"). Tabs inside TripSection take `tripId` from `useParams`, not `trip.id`.
 - `npm run build` runs `prebuild`, which regenerates `public/sitemap.xml` from the live `trip_templates` table. In a sandbox without network access to Supabase it drops every template URL. Don't commit that diff: `git checkout -- public/sitemap.xml`. The production build regenerates it.
+- React Query pauses fetches and mutations while offline (default `networkMode: "online"`). `qc.fetchQuery` then waits for the connection, so an offline flow that awaits it hangs: read the cache with `getQueryData` first. A mutation that must run offline needs `networkMode: "always"`.
+- New expenses go through the outbox (`src/lib/expenseOutbox.ts`, mounted by `ExpenseOutboxSync` in `App.tsx`). The expense id is generated on the phone and is the idempotency key: a repeated insert answers 23505, which means "already saved". Don't add another insert path for new expenses; call `addExpense` from `useExpenses`.
 - queryFn results must be JSON-serializable. No `Date`, `Set`, `Map`, or other non-JSON-safe types — they break the localStorage persister. Use ISO strings or epoch milliseconds for timestamps.
 
 ### Known Architecture Issues

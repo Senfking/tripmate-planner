@@ -8,8 +8,13 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal,
-  ArrowLeftRight, Trash2, Receipt, Pencil, Check,
+  ArrowLeftRight, Trash2, Receipt, Pencil, Check, CloudOff, CircleAlert, RefreshCw,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { OutboxSyncState } from "@/hooks/useExpenseOutbox";
 
 import { InlineExpenseHeader } from "./inline/InlineExpenseHeader";
 import { InlineLineItemList } from "./inline/InlineLineItemList";
@@ -27,6 +32,11 @@ interface Props {
   itineraryItems: { id: string; title: string; day_date: string }[];
   cachedCurrencyCodes?: string[];
   isNew?: boolean;
+  /** Set while the expense is only on this phone. */
+  syncState?: OutboxSyncState;
+  /** Why the server refused it (syncState "failed"). */
+  syncError?: string;
+  onRetrySync?: () => void;
   onDelete: (id: string) => void;
   /** Kept for API compat with ExpensesTab — no longer used (inline editing replaces the modal). */
   onEdit?: (expense: ExpenseRow) => void;
@@ -35,11 +45,12 @@ interface Props {
 export function ExpenseCard({
   expense, splits, members, myRole, tripId, settlementCurrency,
   baseCurrency, rates, itineraryItems, cachedCurrencyCodes = [], isNew, onDelete,
+  syncState, syncError, onRetrySync,
 }: Props) {
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const { lineItems, claims, hasLineItems, toggleClaim, setClaimQuantity } = useLineItemClaims(
-    expanded ? expense.id : null,
+    expanded && !syncState ? expense.id : null,
     tripId,
   );
 
@@ -85,6 +96,7 @@ export function ExpenseCard({
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14.5px] font-medium leading-snug text-foreground">{expense.title}</p>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+            {syncState && <SyncLabel state={syncState} />}
             {isSettlement
               ? `${payer?.displayName || "Someone"} paid back`
               : `${isPayer ? "You" : payer?.displayName || "Unknown"} paid ${formatCurrency(expense.amount, expense.currency)}`}
@@ -121,6 +133,9 @@ export function ExpenseCard({
           rates={rates}
           cachedCurrencyCodes={cachedCurrencyCodes}
           canModify={canModify}
+          syncState={syncState}
+          syncError={syncError}
+          onRetrySync={onRetrySync}
           hasReceipt={hasReceipt}
           handleViewReceipt={handleViewReceipt}
           onDelete={onDelete}
@@ -135,10 +150,32 @@ export function ExpenseCard({
   );
 }
 
+function SyncLabel({ state }: { state: OutboxSyncState }) {
+  // Plain inline text (not inline-flex) so the subtitle still truncates with
+  // an ellipsis on narrow phones.
+  const icon = "mr-1 inline-block h-3.5 w-3.5 align-[-3px]";
+  if (state === "failed") {
+    return (
+      <span className="font-medium text-amber-600">
+        <CircleAlert className={icon} />Couldn't sync ·{" "}
+      </span>
+    );
+  }
+  return (
+    <span className="font-medium text-foreground/70">
+      {state === "syncing"
+        ? <RefreshCw className={`${icon} motion-safe:animate-spin`} />
+        : <CloudOff className={icon} />}
+      {state === "syncing" ? "Syncing" : "Waiting to sync"} ·{" "}
+    </span>
+  );
+}
+
 function ExpandedDetail({
   expense, splits, members, tripId, settlementCurrency, baseCurrency, rates,
   cachedCurrencyCodes, canModify, hasReceipt, handleViewReceipt, onDelete,
   hasLineItems, lineItems, claims, toggleClaim, setClaimQuantity,
+  syncState, syncError, onRetrySync,
 }: {
   expense: ExpenseRow;
   splits: SplitRow[];
@@ -149,6 +186,9 @@ function ExpandedDetail({
   rates: Rates;
   cachedCurrencyCodes: string[];
   canModify: boolean;
+  syncState?: OutboxSyncState;
+  syncError?: string;
+  onRetrySync?: () => void;
   hasReceipt: boolean;
   handleViewReceipt: () => Promise<void>;
   onDelete: (id: string) => void;
@@ -159,16 +199,27 @@ function ExpandedDetail({
   setClaimQuantity: ReturnType<typeof useLineItemClaims>["setClaimQuantity"];
 }) {
   const [editMode, setEditMode] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // An expense that only exists on this phone can't be edited in place (the
+  // inline editor writes to the server). It can be deleted, or retried.
+  const pending = !!syncState;
 
   return (
     <div className="space-y-2" style={{ padding: "0 16px 12px" }}>
+      {pending && (
+        <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-[12px] leading-snug text-muted-foreground">
+          {syncState === "failed"
+            ? <>Junto couldn't save this to the trip{syncError ? <> ({friendlySyncError(syncError)})</> : null}. It's still on your phone.</>
+            : "Saved on your phone. The rest of the group sees it once it syncs."}
+        </p>
+      )}
       {/* Compact metadata grid (includes editable Title in edit mode) */}
       <InlineExpenseHeader
         expense={expense}
         splits={splits}
         members={members}
         tripId={tripId}
-        editMode={editMode && canModify}
+        editMode={editMode && canModify && !pending}
         hasLineItems={hasLineItems}
         cachedCurrencyCodes={cachedCurrencyCodes}
       />
@@ -220,7 +271,17 @@ function ExpandedDetail({
             <Receipt className="h-3 w-3" /> View receipt
           </Button>
         )}
-        {canModify && (
+        {syncState === "failed" && onRetrySync && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs gap-1 px-2 text-primary hover:text-primary"
+            onClick={onRetrySync}
+          >
+            <RefreshCw className="h-3 w-3" /> Try again
+          </Button>
+        )}
+        {canModify && !pending && (
           <Button
             size="sm"
             variant="ghost"
@@ -231,17 +292,49 @@ function ExpandedDetail({
             {editMode ? "Done" : "Edit"}
           </Button>
         )}
-        {canModify && (
+        {(canModify || pending) && syncState !== "syncing" && (
           <Button
             size="sm"
             variant="ghost"
             className="h-7 text-xs gap-1 px-2 text-destructive hover:text-destructive"
-            onClick={() => onDelete(expense.id)}
+            onClick={() => setConfirmDelete(true)}
           >
             <Trash2 className="h-3 w-3" /> Delete
           </Button>
         )}
       </div>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] rounded-2xl sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{expense.title}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending
+                ? "It hasn't synced yet, so it's only on this phone. Deleting it removes it for good."
+                : "It's removed for everyone on the trip, and balances update."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => onDelete(expense.id)}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" /> Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
+}
+
+/** Plain-language version of a server error for a failed sync. */
+function friendlySyncError(raw: string): string {
+  const m = raw.toLowerCase();
+  if (m.includes("row-level security") || m.includes("permission") || m.includes("forbidden")) {
+    return "you may no longer be a member of this trip";
+  }
+  if (m.includes("removed before it could sync")) return "it was removed from the trip";
+  return "the server refused it";
 }
