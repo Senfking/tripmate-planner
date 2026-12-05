@@ -861,13 +861,14 @@ export function ExpenseFormModal({
                 role="radio"
                 aria-checked={active}
                 onClick={() => setPayerId(m.userId)}
-                className={cn(chip(active), "h-10 pl-1 pr-3.5")}
+                className={cn(chip(active), "h-10 gap-2 pl-1.5 pr-3.5")}
               >
-                <Avatar className="h-8 w-8">
+                <Avatar className="h-7 w-7">
                   {m.avatarUrl && <AvatarImage src={m.avatarUrl} alt="" />}
-                  <AvatarFallback className={cn("text-[11px] font-semibold", active ? "bg-white/20 text-white" : "bg-[#0D9488]/10 text-[#0D9488]")}>{initials(m.displayName)}</AvatarFallback>
+                  <AvatarFallback className={cn("text-[10.5px] font-semibold leading-none", active ? "bg-white/20 text-white" : "bg-[#0D9488]/10 text-[#0D9488]")}>{initials(m.displayName)}</AvatarFallback>
                 </Avatar>
-                {m.userId === user?.id ? "You" : shortName(m, members)}
+                {/* leading-none: the line box hugs the glyphs so flex centering is exact in Safari too */}
+                <span className="leading-none">{m.userId === user?.id ? "You" : shortName(m, members)}</span>
               </button>
             );
           })}

@@ -1279,6 +1279,39 @@ export type Database = {
           },
         ]
       }
+      payment_methods: {
+        Row: {
+          account_name: string | null
+          iban: string | null
+          note: string | null
+          paypal: string | null
+          revolut: string | null
+          updated_at: string
+          user_id: string
+          wise: string | null
+        }
+        Insert: {
+          account_name?: string | null
+          iban?: string | null
+          note?: string | null
+          paypal?: string | null
+          revolut?: string | null
+          updated_at?: string
+          user_id: string
+          wise?: string | null
+        }
+        Update: {
+          account_name?: string | null
+          iban?: string | null
+          note?: string | null
+          paypal?: string | null
+          revolut?: string | null
+          updated_at?: string
+          user_id?: string
+          wise?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           admin_notes: string | null

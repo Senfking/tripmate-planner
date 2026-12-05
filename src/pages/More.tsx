@@ -1,4 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { PaymentMethodsSheet } from "@/components/payments/PaymentMethodsSheet";
+import { useMyPaymentMethods } from "@/hooks/usePaymentMethods";
+import { paymentOptions } from "@/lib/paymentMethods";
 import { subscribeToPush } from "@/lib/pushSubscription";
 import { DesktopFooter } from "@/components/DesktopFooter";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
@@ -53,6 +56,33 @@ function getInitials(name: string | null | undefined, email: string | null | und
   if (name) return name.charAt(0).toUpperCase();
   if (email) return email.charAt(0).toUpperCase();
   return "?";
+}
+
+/* ───────── get paid back ───────── */
+function GetPaidBackCard() {
+  const [open, setOpen] = useState(false);
+  const { data } = useMyPaymentMethods();
+  const options = paymentOptions(data, 0, "EUR");
+  return (
+    <Card>
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-foreground">Get paid back</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {options.length > 0
+                ? options.map((o) => o.label.split(" · ")[0]).join(" · ")
+                : "Add Revolut, PayPal, Wise or IBAN so friends can settle up in one tap."}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0 rounded-full" onClick={() => setOpen(true)}>
+            {options.length > 0 ? "Edit" : "Add"}
+          </Button>
+        </div>
+      </CardContent>
+      <PaymentMethodsSheet open={open} onOpenChange={setOpen} />
+    </Card>
+  );
 }
 
 /* ───────── push enable button ───────── */
@@ -1069,6 +1099,9 @@ const More = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* ── Get paid back (payment details for settle up) ── */}
+      <GetPaidBackCard />
 
       {/* ── SECTION 4: Notifications ── */}
       <Card>
