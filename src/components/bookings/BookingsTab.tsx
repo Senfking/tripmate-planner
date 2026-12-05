@@ -11,11 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRef } from "react";
-import { Camera, Loader2, Search, Plane, Hotel, Compass, Car, Shield, HeartPulse, CreditCard, File, Sparkles, Upload, Plus, Lock, ChevronDown, SlidersHorizontal, AlertCircle } from "lucide-react";
+import { Camera, Loader2, Search, Plane, Hotel, Compass, Car, Shield, ShieldAlert, HeartPulse, CreditCard, File, Sparkles, Upload, Plus, Lock, ChevronDown, ChevronRight, SlidersHorizontal, PenLine } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { IconTile } from "@/components/ui/IconTile";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { EntryRequirementsBlock, useUnhandledMandatoryCount } from "./EntryRequirementsBlock";
@@ -98,6 +100,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
 
   const ACCEPT_ALL = ".pdf,.jpg,.jpeg,.png,.webp";
 
@@ -378,8 +381,9 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               )}
+              aria-label="Filter bookings"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -394,8 +398,9 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               )}
+              aria-label="Search bookings"
             >
-              <Search className="h-3.5 w-3.5" />
+              <Search className="h-4 w-4" />
             </button>
     </>
   );
@@ -420,108 +425,94 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             </div>
           </div>
         </div>
-      ) : attachments.length > 0 ? (
+      ) : (
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => galleryInputRef.current?.click()}
-            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[linear-gradient(135deg,#14B8A6_0%,#0D9488_45%,#0F766E_100%)] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_6px_16px_-8px_rgba(13,148,136,0.7)] transition-transform active:scale-[0.97]"
+            onClick={() => setAddSheetOpen(true)}
+            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0D9488] pl-3.5 pr-4 text-[14px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(13,148,136,0.8)] transition-transform hover:bg-[#0F766E] active:scale-[0.97]"
           >
-            <Upload className="h-3.5 w-3.5" /> Add booking
+            <Plus className="h-4 w-4" strokeWidth={2.25} /> Add booking
           </button>
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            aria-label="Take a photo of a confirmation"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-transform active:scale-95"
-          >
-            <Camera className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            onClick={openManualForm}
-            className="flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-transform active:scale-95"
-          >
-            <Plus className="h-3.5 w-3.5" /> Manual
-          </button>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => setIsPrivate((p) => !p)}
-            aria-label={isPrivate ? "Next upload is private" : "Next upload is shared"}
-            title={isPrivate ? "Your next upload stays private" : "Tap to keep your next upload private"}
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full transition-colors",
-              isPrivate ? "bg-amber-100 text-amber-700" : "text-muted-foreground hover:bg-muted",
-            )}
-          >
-            <Lock className="h-3.5 w-3.5" />
-          </button>
-          {toolButtons}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0D9488] to-[#0E7490] p-4 text-white shadow-md">
-            <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
-            <div className="relative flex items-center gap-1.5 text-[12px] font-medium text-white/80">
-              <Sparkles className="h-3.5 w-3.5" /> Junto AI
-            </div>
-            <p className="relative mt-1 text-[16px] font-semibold leading-snug">Drop in any confirmation</p>
-            <p className="relative mt-0.5 text-[12px] text-white/75">Flights, stays, tickets, visas. We pull out the details.</p>
-            <div className="relative mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => galleryInputRef.current?.click()}
-                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-[#0D9488] shadow-sm transition-transform active:scale-[0.97]"
-              >
-                <Upload className="h-4 w-4" /> Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/30 transition-transform active:scale-[0.97]"
-              >
-                <Camera className="h-4 w-4" /> Take photo
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between px-1">
+          {isPrivate && (
             <button
               type="button"
-              onClick={openManualForm}
-              className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setIsPrivate(false)}
+              aria-label="Next upload is private. Tap to share it with the trip instead."
+              className="flex h-8 items-center gap-1 rounded-full bg-amber-50 px-2.5 text-[12px] font-medium text-amber-700 ring-1 ring-inset ring-amber-500/20"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Add manually
+              <Lock className="h-3 w-3" /> Private
             </button>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => setIsPrivate((p) => !p)}
-                    className={`flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-1 rounded-full transition-all ${
-                      isPrivate
-                        ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 ring-1 ring-amber-300/50"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    <Lock className="h-3 w-3" />
-                    {isPrivate ? "Private" : "Shared"}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs max-w-[200px]">
-                  {isPrivate
-                    ? "Your next upload will stay private. Only you can see it."
-                    : "Tap to keep your next upload private. Only you will see it."}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+          )}
+          <div className="flex-1" />
+          <div className="flex items-center rounded-full border border-border bg-card p-0.5">
+            {toolButtons}
           </div>
         </div>
       )}
     </>
+  );
+
+  const pickFile = (input: HTMLInputElement | null) => {
+    // Open the picker inside the tap, then close the sheet (iOS needs the tap).
+    input?.click();
+    setAddSheetOpen(false);
+  };
+
+  const addOptions = (
+    <div className="space-y-2 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] md:px-0 md:pb-0">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card divide-y divide-border">
+        {[
+          { icon: Upload, tone: "teal" as const, title: "Upload a confirmation", desc: "PDF, email screenshot or photo", onClick: () => pickFile(galleryInputRef.current) },
+          { icon: Camera, tone: "teal" as const, title: "Take a photo", desc: "A printed ticket or booking", onClick: () => pickFile(cameraInputRef.current) },
+          { icon: PenLine, tone: "slate" as const, title: "Type it in", desc: "No confirmation? Add the details yourself", onClick: () => { setAddSheetOpen(false); openManualForm(); } },
+        ].map((o) => (
+          <button
+            key={o.title}
+            type="button"
+            onClick={o.onClick}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/60"
+          >
+            <IconTile icon={o.icon} tone={o.tone} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14.5px] font-medium text-foreground">{o.title}</span>
+              <span className="block text-[12px] text-muted-foreground">{o.desc}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+        <IconTile icon={Lock} tone={isPrivate ? "amber" : "slate"} size="sm" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-medium text-foreground">Only visible to me</span>
+          <span className="block text-[12px] text-muted-foreground">For passports and other private documents</span>
+        </span>
+        <Switch checked={isPrivate} onCheckedChange={setIsPrivate} aria-label="Only visible to me" />
+      </label>
+    </div>
+  );
+
+  const addSheet = isMobile ? (
+    <Drawer open={addSheetOpen} onOpenChange={setAddSheetOpen}>
+      <DrawerContent>
+        <DrawerHeader className="text-left">
+          <DrawerTitle>Add a booking</DrawerTitle>
+          <DrawerDescription>Junto reads the confirmation and fills in the details.</DrawerDescription>
+        </DrawerHeader>
+        {addOptions}
+      </DrawerContent>
+    </Drawer>
+  ) : (
+    <Dialog open={addSheetOpen} onOpenChange={setAddSheetOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add a booking</DialogTitle>
+          <DialogDescription>Junto reads the confirmation and fills in the details.</DialogDescription>
+        </DialogHeader>
+        {addOptions}
+      </DialogContent>
+    </Dialog>
   );
 
   if (query.isLoading) {
@@ -676,22 +667,28 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Dashboard banner: mandatory AI-suggested docs need attention */}
+      {/* Required entry documents nobody has added yet */}
       {unhandledMandatoryCount > 0 && (
         <button
           type="button"
           onClick={scrollToVisa}
-          className="w-full flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-[12.5px] text-amber-900 hover:bg-amber-100 transition-colors dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-200"
+          className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.995]"
         >
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span className="flex-1 font-medium">
-            {unhandledMandatoryCount} required entry document{unhandledMandatoryCount > 1 ? "s" : ""} need attention
+          <IconTile icon={ShieldAlert} tone="amber" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-semibold text-foreground">
+              {unhandledMandatoryCount === 1
+                ? "1 required entry document"
+                : `${unhandledMandatoryCount} required entry documents`}
+            </span>
+            <span className="block text-[12px] text-muted-foreground">Not added yet. See what you need to enter.</span>
           </span>
-          <span className="text-[11px] font-semibold underline">View</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
         </button>
       )}
 
       {uploadBar}
+      {addSheet}
       {manualFormModal}
 
       {crossLinkAttachment && (
@@ -763,9 +760,8 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                   })}
                   className="flex items-center gap-2 py-1.5 px-0.5 w-full text-left"
                 >
-                  <section.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-[13px] font-semibold text-foreground">{section.label}</span>
-                  <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
+                  <span className="text-[15px] font-semibold tracking-tight text-foreground">{section.label}</span>
+                  <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
                     {isVisa ? section.items.length + aiDocCount + ackCount : section.items.length}
                   </span>
                   <div className="flex-1" />
@@ -798,9 +794,8 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             <div id="visa-entry-section">
               {groupedSections.length > 0 && <div className="pt-4" />}
               <div className="flex items-center gap-2 py-1.5 px-0.5">
-                <Shield className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-[13px] font-semibold text-foreground">Visa & entry</span>
-                <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">{aiDocCount + ackCount}</span>
+                <span className="text-[15px] font-semibold tracking-tight text-foreground">Visa & entry</span>
+                <span className="text-[13px] font-medium tabular-nums text-muted-foreground">{aiDocCount + ackCount}</span>
               </div>
               {renderVisaGroupBody([])}
             </div>

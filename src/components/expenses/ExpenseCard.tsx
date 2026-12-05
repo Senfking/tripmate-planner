@@ -4,6 +4,7 @@ import { ExpenseRow, SplitRow, MemberProfile } from "@/hooks/useExpenses";
 import { useLineItemClaims } from "@/hooks/useLineItemClaims";
 import { convertAmount, formatCurrency, Rates, fxSnapshotOf } from "@/lib/settlementCalc";
 import { categoryMeta } from "@/lib/expenseCategories";
+import { IconTile } from "@/components/ui/IconTile";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -68,7 +69,6 @@ export function ExpenseCard({
   };
 
   const cat = categoryMeta(expense.category);
-  const Icon = cat.icon;
   const payer = members.find((m) => m.userId === expense.payer_id);
   const isSettlement = expense.category === "settlement";
   const isPayer = expense.payer_id === user?.id;
@@ -90,9 +90,7 @@ export function ExpenseCard({
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[rgba(13,148,136,0.03)] active:bg-[rgba(13,148,136,0.05)]"
       >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
-          <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-        </div>
+        <IconTile icon={cat.icon} tone={cat.tone} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14.5px] font-medium leading-snug text-foreground">{expense.title}</p>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
@@ -111,7 +109,7 @@ export function ExpenseCard({
           ) : !isSettlement && !isPayer && mySplit ? (
             <>
               <p className="text-[14px] font-semibold tabular-nums text-foreground">{formatCurrency(mySplit.share_amount, expense.currency)}</p>
-              <p className="text-[11px] font-medium text-orange-600">you owe</p>
+              <p className="text-[11px] font-medium text-amber-600">you owe</p>
             </>
           ) : (
             <>

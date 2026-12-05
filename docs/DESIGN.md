@@ -24,6 +24,7 @@ Hard UI rules (destructive actions, edit actions, skeleton loading, empty states
 | You owe | `text-amber-600` | Money the user owes. Amber, not red: owing isn't an error, and red means destructive |
 | Warning | `amber-*` | Rare. Prefer a neutral info box with a clear sentence |
 | Destructive | `text-destructive` / red + `Trash2` | Delete, always behind a confirmation |
+| Category hues | sky, violet, orange, pink, indigo, emerald, amber, rose, slate | Only in icon tiles and the spending bar. One hue per kind of thing (see Icon tiles) |
 
 Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens (`bg-card`, `text-foreground`, `border-border`) rather than raw greys, so they keep working in dark mode.
 
@@ -63,12 +64,19 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Person chips are `h-10` with an `h-7` avatar, and the name sits in a `leading-none` span so it centres vertically.
 - **Segmented control:** a full-width row with `role="tablist"`. Buttons use `flex-auto whitespace-nowrap` so it never overflows at 320–375px.
 - **Summary box:** a short sentence that says what happens, e.g. "Sam owes you 420 AED". Use it instead of warning banners.
-- **Icons:** Lucide only, at `h-3.5 w-3.5` inline, `h-4 w-4` in buttons, and `h-5 w-5` for row leading icons.
+- **Icons:** Lucide only, at `h-3.5 w-3.5` inline and `h-4 w-4` in buttons. A row's leading icon is an icon tile.
+- **Icon tiles** (`IconTile` in `src/components/ui/IconTile.tsx`): a Lucide icon on a soft, tinted rounded square (`rounded-xl`, 50-tint fill, faint inset ring, 600 icon). Never a grey outlined circle.
+  - Sizes: `md` (40px) for card and list rows, `sm` (32px) for compact rows, `lg` (44px) for heroes.
+  - The hue says what kind of thing it is, the same everywhere: flights and transport **sky**, stays **violet**, food **orange**, activities **pink**, shopping **indigo**, visa and entry **emerald**, insurance **rose**, payments and to-dos **amber**, Junto actions (AI, uploads, getting paid) **teal**, anything else **slate**.
+  - Expense categories carry their `tone` and matching `color` in `src/lib/expenseCategories.ts`; booking types use `bookingTone()`. The spending bar uses the same colours as the tiles.
+  - A count badge sits on the tile's top-right corner (`ring-2 ring-card`).
+- **Toolbars:** one primary button, then at most one grouped control (e.g. filter and search in one pill). More options go in a sheet behind the primary button, not in a row of small icons.
+- **iPhone status bar:** the app uses the normal status bar (`apple-mobile-web-app-status-bar-style` = `default`), so pages are laid out below the clock and `env(safe-area-inset-top)` is 0 in new home-screen installs. `src/lib/statusBar.ts` matches the bar to the top of each screen (body background + `theme-color`). Don't go back to `black-translucent`: on iOS 26 it adds a blur over the top of the page that CSS can't remove. Keep `env(safe-area-inset-top)` paddings, since older installs still draw under the clock.
 - **Loading:** skeletons, not spinners. Lists that refetch use `placeholderData: keepPreviousData` (see CLAUDE.md).
 - **Offline and pending sync:**
   - A row that only exists on the phone starts its subtitle with `CloudOff` + "Waiting to sync ·" (`text-foreground/70`). While sending: `RefreshCw` (`motion-safe:animate-spin`) + "Syncing ·". Refused: `CircleAlert` + "Couldn't sync ·" in `text-amber-600`.
   - Totals that include pending items say so in one line next to the number ("Includes 2 expenses not synced yet").
-  - Screen-level status goes in one neutral card at the top (`rounded-xl border-border bg-card`, muted icon), not an amber banner. Offline: "You're offline. New expenses save on your phone and sync when you're back."
+  - Screen-level status goes in one neutral card at the top (`rounded-xl border-border bg-card`, muted icon), not an amber banner. Offline: "You can still add expenses. They save on your phone and sync when you're back online." The app-wide dark bar above already says "You're offline", so cards don't repeat it.
   - Forms that still work offline say so above the CTA ("No signal. It saves on your phone and syncs later.") instead of disabling the button.
 - **Toasts:** use `sonner`. Keep them short and past tense on success ("Payment details saved"). On error, say what failed and what to do ("Couldn't save. Please try again.").
 
@@ -85,6 +93,6 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
 
 ## Checking your work
 
-- Screenshot every UI change at iPhone SE (375×667) and iPhone 14 using `scripts/ui-harness/`.
+- Screenshot every UI change at iPhone SE (375×667), a 6.1" phone (iPhone 16, 393) and a Pro Max (440) using `scripts/ui-harness/`. `PHONE_SIZES` in `harness.cjs` lists every current iPhone width.
 - Check long names, 7-digit amounts and the empty state.
 - If a screen needs more than one primary button, or a colored banner to explain itself, simplify the screen.

@@ -10,6 +10,25 @@ import { FeedbackWidget } from "@/components/FeedbackWidget";
 
 import { BetaBadge } from "@/components/BetaBadge";
 import { useAuth } from "@/contexts/AuthContext";
+import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_TEAL } from "@/lib/statusBar";
+
+/**
+ * Home-screen installs made before we switched to the normal status bar may
+ * still draw the page under the clock, where iOS 26 adds a blur that CSS
+ * can't remove. This solid strip covers exactly that area, so the top stays a
+ * clean colour instead of a blurred fade. The clock text is white in that
+ * mode, so the strip is teal. With the normal status bar the inset is 0 and
+ * the strip has no height.
+ */
+function LegacyStatusBarStrip() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-x-0 top-0 z-[45] md:hidden"
+      style={{ height: "env(safe-area-inset-top, 0px)", backgroundColor: STATUS_BAR_TEAL }}
+    />
+  );
+}
 
 function OfflineBanner() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -37,7 +56,7 @@ function OfflineBanner() {
       className="w-full text-center text-[13px] text-white py-1.5 transition-all duration-300"
       style={{ backgroundColor: "#1e293b" }}
     >
-      {isOffline ? "You're offline - showing cached content" : "Back online"}
+      {isOffline ? "You're offline" : "Back online"}
     </div>
   );
 }
@@ -72,17 +91,9 @@ function HeaderAvatar() {
 export function AppLayout() {
   const location = useLocation();
 
-  // iOS Safari (non-PWA) tints the status bar / safe-area inset using the
-  // page's background color. Body bg is light gray (#F1F5F9) so the very top
-  // appears as a gray strip above our teal header. Override body bg to the
-  // teal gradient start while inside /app so the status bar blends in.
-  useEffect(() => {
-    const prev = document.body.style.backgroundColor;
-    document.body.style.backgroundColor = "#0f766e";
-    return () => {
-      document.body.style.backgroundColor = prev;
-    };
-  }, []);
+  // Match the strip behind the iPhone clock to the top of this screen.
+  // See src/lib/statusBar.ts.
+  useEffect(() => applyStatusBarColor(statusBarColorFor(location.pathname)), [location.pathname]);
 
   // Hide mobile bottom nav on trip detail pages (was previously handled by routing outside AppLayout)
   const isTripPage = /^\/app\/trips\/[^/]+/.test(location.pathname) && location.pathname !== "/app/trips/new";
@@ -94,6 +105,7 @@ export function AppLayout() {
   return (
     <SidebarProvider>
       <div className="flex min-h-dvh w-full bg-background">
+        <LegacyStatusBarStrip />
         <AppSidebar />
         <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
           {/* Desktop top header */}

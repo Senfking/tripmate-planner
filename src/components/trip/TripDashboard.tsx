@@ -7,13 +7,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import {
   Sparkles, AlertTriangle, Vote, FileText, Receipt, ChevronRight,
-  Plane, GripVertical, Check, ArrowUpDown, Camera, Plus,
+  Plane, GripVertical, Check, ArrowUpDown, Camera, Plus, CalendarDays, CloudOff,
 } from "lucide-react";
 import { QuickAddExpense } from "@/components/expenses/QuickAddExpense";
 import { TripTimeline } from "./TripTimeline";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { calcNetBalances, convertAmount, fxSnapshotOf } from "@/lib/settlementCalc";
 import { fetchEurRates, crossCalculateRates } from "@/lib/fetchCrossRates";
+import { useOutboxSnapshot } from "@/hooks/useExpenseOutbox";
+import { IconTile } from "@/components/ui/IconTile";
 import { SharedItemsSection } from "./SharedItemsSection";
 import { TravellersSection } from "./TravellersSection";
 import { TripBuilderFlow } from "@/components/trip-builder/TripBuilderFlow";
@@ -112,7 +114,8 @@ function SortableSection({ id, editMode, children }: { id: string; editMode: boo
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative ${editMode && !isDragging ? "animate-wiggle" : ""}`}
+      // Sections that render nothing (e.g. travellers with no passports) take no gap.
+      className={`relative [&:has(>div:empty)]:hidden ${editMode && !isDragging ? "animate-wiggle" : ""}`}
       {...(editMode ? attributes : {})}
     >
       {children}
@@ -442,7 +445,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
 
 
   // --- EXPENSES data ---
-  const { data: expenses, isLoading: expensesLoading } = useQuery({
+  const { data: serverExpenses, isLoading: expensesLoading } = useQuery({
     queryKey: ["expenses-summary", tripId],
     queryFn: async () => {
       const { data, error } = await supabase.from("expenses").select("id, payer_id, amount, currency, category, fx_rate, fx_base, settle_rate, settle_currency, expense_splits(user_id, share_amount)").eq("trip_id", tripId);
@@ -451,6 +454,31 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
     },
     enabled: !!userId,
   });
+
+  // Expenses saved on this phone but not synced yet count too, like on the
+  // Expenses tab, so the two screens always show the same balance.
+  const outbox = useOutboxSnapshot();
+  const { expenses, unsyncedCount } = useMemo(() => {
+    const serverIds = new Set((serverExpenses ?? []).map((e) => e.id));
+    const pending = outbox.items
+      .filter((i) => i.userId === userId && i.tripId === tripId && !serverIds.has(i.id))
+      .map((i) => ({
+        id: i.id,
+        payer_id: i.expense.payer_id,
+        amount: i.expense.amount,
+        currency: i.expense.currency,
+        category: i.expense.category,
+        fx_rate: i.expense.fx_rate,
+        fx_base: i.expense.fx_base,
+        settle_rate: null,
+        settle_currency: null,
+        expense_splits: i.splits.map((sp) => ({ user_id: sp.user_id, share_amount: sp.share_amount })),
+      }));
+    return {
+      expenses: pending.length ? [...pending, ...(serverExpenses ?? [])] : serverExpenses,
+      unsyncedCount: pending.filter((p) => p.category !== "settlement").length,
+    };
+  }, [outbox, serverExpenses, userId, tripId]);
 
   const { data: rates } = useQuery({
     queryKey: ["exchange-rates-cross", settlementCurrency],
@@ -626,9 +654,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               ) : (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border">
-                      <Sparkles className="h-4 w-4 text-[#0D9488]" strokeWidth={1.75} />
-                    </span>
+                    <IconTile icon={Sparkles} tone="teal" />
                     <div className="min-w-0">
                     <p className="text-foreground font-semibold text-[15px] leading-tight tracking-tight">
                       Plan this trip with AI
@@ -727,6 +753,12 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
                     Group spent <span className="font-semibold text-white tabular-nums">{fmtCurrency(totalSpent, settlementCurrency)}</span>
                     {" · "}{expenseCount} expense{expenseCount === 1 ? "" : "s"}
                   </p>
+                  {unsyncedCount > 0 && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-white/80">
+                      <CloudOff className="h-3 w-3 shrink-0" />
+                      Includes {unsyncedCount} not synced yet
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="min-w-0 flex-1">
@@ -776,9 +808,9 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
               className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
             >
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border">
-                <Vote className="h-4 w-4 text-foreground" strokeWidth={1.75} />
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+              <span className="relative shrink-0">
+                <IconTile icon={Vote} tone="indigo" />
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white ring-2 ring-card">
                   {pendingVoteCount}
                 </span>
               </span>
@@ -792,18 +824,20 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
             </button>
           );
         }
-        // Nothing to act on: a quiet row so it doesn't compete with the cards above.
+        // Nothing to act on: a compact row so it doesn't compete with the cards above.
         return (
           <button
             onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
-            className="flex w-full items-center gap-2.5 rounded-xl px-1 py-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
+            className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-left transition-transform active:scale-[0.99]"
           >
-            <Vote className="h-4 w-4" />
-            <span className="text-[13px] font-medium">Group decisions</span>
-            <span className="text-[12px] text-muted-foreground/70">
-              · {decisionsBadge.label === "Not started" ? "nothing open" : decisionsBadge.label.toLowerCase()}
+            <IconTile icon={Vote} tone="indigo" size="sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium text-foreground">Group decisions</span>
+              <span className="block text-[12px] text-muted-foreground">
+                {decisionsBadge.label === "Not started" ? "Nothing open right now" : decisionsBadge.label}
+              </span>
             </span>
-            <ChevronRight className="ml-auto h-4 w-4" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
         );
       }
@@ -813,8 +847,9 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
         return (
           <button
             onClick={() => navigate(`/app/trips/${tripId}/itinerary`)}
-            className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3 text-left transition-all active:opacity-80 hover:shadow-md"
+            className="w-full bg-card rounded-2xl border border-border px-4 py-3 flex items-center gap-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
           >
+            <IconTile icon={CalendarDays} tone="teal" />
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-[15px] text-foreground">Itinerary</p>
               <p className="text-[13px] text-muted-foreground mt-0.5">

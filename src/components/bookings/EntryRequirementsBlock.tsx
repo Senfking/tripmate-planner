@@ -23,8 +23,11 @@ import {
   Upload,
   Sparkles,
   Loader2,
+  Globe,
+  ChevronRight,
 } from "lucide-react";
 import { format } from "date-fns";
+import { IconTile } from "@/components/ui/IconTile";
 
 interface Props {
   tripId: string;
@@ -95,16 +98,19 @@ export function EntryRequirementsBlock({ tripId, onUploadForRequirement }: Props
   // Empty state: no destination country ISO — make it visible (was silent before)
   if (!hasDestIso) {
     return (
-      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12.5px] text-amber-900 leading-snug dark:bg-amber-950/30 dark:border-amber-900 dark:text-amber-200">
-        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="font-medium">Set destination country to see entry requirements</p>
-          <p className="mt-0.5 text-amber-900/80 dark:text-amber-200/80">
-            We need the destination country to look up visa and document rules. Edit the trip
-            destination from the trip overview to enable this.
-          </p>
-        </div>
-      </div>
+      <Link
+        to={`/app/trips/${tripId}`}
+        className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.995]"
+      >
+        <IconTile icon={Globe} tone="emerald" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-semibold text-foreground">Add the destination country</span>
+          <span className="block text-[12px] leading-snug text-muted-foreground">
+            Then Junto can check which visas and documents each of you needs. Set it on the trip page.
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+      </Link>
     );
   }
 

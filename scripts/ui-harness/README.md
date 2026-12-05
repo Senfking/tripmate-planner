@@ -54,7 +54,7 @@ Like Postgres, the harness answers a plain insert of an existing `id` with 409 /
 | `as` | `"owner"`, `"member"` | `"owner"` |
 | `rich` | extra expenses and bookings | on |
 | `paymentMethods` | saved payment details | on |
-| `device` | Playwright device name | iPhone 14 |
+| `device` | Playwright device name, or `"iPhone Air"` (added in `harness.cjs`). `PHONE_SIZES` lists every current iPhone width, 375 to 440, for size sweeps | iPhone 14 |
 | `scale` | device pixel scale. Use 2 for screenshots people will see | 1 |
 | `fixtures` | per-table overrides | none |
 
