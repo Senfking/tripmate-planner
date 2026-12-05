@@ -20,6 +20,7 @@ import {
   Drawer, DrawerClose, DrawerContent, DrawerDescription,
   DrawerFooter, DrawerHeader, DrawerTitle,
 } from "@/components/ui/drawer";
+import { IconTile, bookingTone } from "@/components/ui/IconTile";
 import type { AttachmentRow } from "@/hooks/useAttachments";
 
 const TYPE_ICONS: Record<string, React.ElementType> = {
@@ -34,10 +35,6 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
   other: File,
 };
 
-// Neutral outline chips for every type: the type is carried by the icon
-// shape, not by colour, so the list reads calm and consistent.
-const NEUTRAL_ICON = "border border-border bg-background text-muted-foreground";
-const TYPE_ICON_COLORS: Record<string, string> = new Proxy({}, { get: () => NEUTRAL_ICON });
 
 const ALL_TYPES = [
   { value: "flight", label: "Flight" },
@@ -97,7 +94,6 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   }, [attachment.file_path]);
 
   const Icon = TYPE_ICONS[attachment.type] || File;
-  const iconColor = TYPE_ICON_COLORS[attachment.type] || TYPE_ICON_COLORS.other;
   const addedBy = attachment.profiles?.display_name || "Unknown";
   const timeAgo = formatDistanceToNow(new Date(attachment.created_at), { addSuffix: true });
 
@@ -268,9 +264,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
         {/* Compact row */}
         <div className="flex items-center gap-3 px-4 py-3.5">
           {/* Type icon */}
-          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${iconColor}`}>
-            <Icon className="h-4 w-4" />
-          </div>
+          <IconTile icon={Icon} tone={bookingTone(attachment.type)} />
 
           {/* Content */}
           <div className="flex-1 min-w-0 space-y-0.5">
@@ -339,7 +333,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
                     ? (booking.direction === "return" ? "Return flight" : booking.direction === "outbound" ? "Outbound flight" : null)
                     : null;
                   const parts = [
-                    direction,
+                    direction && !displayTitle.toLowerCase().includes(direction.toLowerCase()) ? direction : null,
                     provider && !displayTitle.toLowerCase().includes(provider.toLowerCase()) ? provider : null,
                     pax > 1 ? `${pax} travellers` : null,
                     !isMine ? `added by ${addedBy}` : null,

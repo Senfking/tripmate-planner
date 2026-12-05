@@ -87,7 +87,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 ## Shipped
 
-- **Add expenses with no signal** (Dec 2026). New expenses save on the phone first and sync automatically; client-generated ids make retries safe. Receipt photos are kept and uploaded later, without the scan. Pending expenses show "Waiting to sync" and the balance card says they're included. See "Offline" under decisions.
+- **Add expenses with no signal** (Dec 2026). New expenses save on the phone first and sync automatically; client-generated ids make retries safe. Receipt photos are kept and uploaded later, without the scan. Pending expenses show "Waiting to sync" and the balance card says they're included. See "Offline" under decisions. The trip home's money card counts unsynced expenses too.
+- **Polish: iPhone status bar and icon tiles** (Dec 2026). The app uses iOS's normal status bar, coloured to match each screen, which removes the iOS 26 blur under the clock. Row icons are colour-tinted tiles, one colour per kind of thing, shared by Expenses, Bookings and the trip home. Bookings has one "Add booking" button that opens a sheet (upload, photo, type it in, keep private). Conventions in `docs/DESIGN.md`.
 
 ## Open questions
 

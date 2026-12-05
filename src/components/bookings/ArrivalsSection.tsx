@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { IconTile } from "@/components/ui/IconTile";
 import { format, formatDistanceToNow, isToday, isTomorrow, isBefore, parseISO, isValid, differenceInDays } from "date-fns";
 import { Plane, PlaneTakeoff, PlaneLanding, ChevronRight, X, ArrowRight } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -376,10 +377,10 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="w-full flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-all hover:shadow-sm active:opacity-80 group"
+      className="w-full flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.995] group"
     >
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
-        <Plane className="h-4 w-4 text-foreground" strokeWidth={1.75} />
+      <div className="relative shrink-0">
+        <IconTile icon={Plane} tone="sky" />
         {todayCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white ring-2 ring-background">
             {todayCount}
@@ -387,7 +388,7 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
         )}
       </div>
       <div className="flex-1 min-w-0 text-left">
-        <p className="text-[13px] font-semibold">Flight Overview</p>
+        <p className="text-[13.5px] font-semibold">Who's flying when</p>
         <p className="text-[11px] text-muted-foreground truncate">
           {todayCount > 0
             ? `${todayCount} flight${todayCount > 1 ? "s" : ""} today`
@@ -412,7 +413,7 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
         <DrawerHeader>
           <DrawerTitle className="flex items-center gap-2">
             <Plane className="h-4 w-4 text-[#0D9488]" />
-            Flight Overview
+            Who's flying when
           </DrawerTitle>
         </DrawerHeader>
         <div className="overflow-y-auto px-4">
@@ -426,7 +427,7 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plane className="h-4 w-4 text-[#0D9488]" />
-            Flight Overview
+            Who's flying when
           </DialogTitle>
         </DialogHeader>
         {drawerContent}

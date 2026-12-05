@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, format, isSameMonth, startOfDay } from "date-fns";
 import { ChevronRight, Hotel, Plane, Plus, Ticket, Car, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconTile, bookingTone } from "@/components/ui/IconTile";
 import { bookingTitle, parseDate, splitPlace, str } from "@/components/bookings/BookingVisual";
 
 type Attachment = {
@@ -116,9 +117,7 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card">
-            <Plane className="h-[18px] w-[18px] rotate-45 text-foreground" strokeWidth={1.75} />
-          </span>
+          <IconTile icon={Plane} tone="sky" />
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold text-foreground">Your trip timeline</p>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
@@ -151,21 +150,15 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
       <ol className="relative px-4 pb-1 pt-2">
         {items.map((item, idx) => {
           const k = KIND[item.kind];
-          const Icon = k.icon;
           const rel = relativeLabel(item, today);
           const last = idx === items.length - 1;
           return (
             <li key={item.id} className="rx-fade-up relative" style={{ animationDelay: `${120 + idx * 70}ms` }}>
               <button type="button" onClick={onOpenBookings} className="flex w-full gap-3 py-2.5 text-left">
                 {/* Rail */}
-                <span className="relative flex w-9 shrink-0 justify-center">
-                  <span className={cn(
-                    "relative z-10 flex h-9 w-9 items-center justify-center rounded-full border bg-card",
-                    idx === 0 ? "border-[#0D9488] text-[#0D9488]" : "border-border text-muted-foreground",
-                  )}>
-                    <Icon className={cn("h-4 w-4", item.kind === "flight" && "rotate-45")} strokeWidth={1.75} />
-                  </span>
-                  {!last && <span className="absolute left-1/2 top-10 -bottom-3 w-px -translate-x-1/2 bg-border" />}
+                <span className="relative flex w-10 shrink-0 justify-center">
+                  <IconTile icon={k.icon} tone={bookingTone(item.kind)} className="relative z-10" />
+                  {!last && <span className="absolute left-1/2 top-[46px] -bottom-2 w-px -translate-x-1/2 bg-border" />}
                 </span>
                 {/* Body */}
                 <span className="min-w-0 flex-1">

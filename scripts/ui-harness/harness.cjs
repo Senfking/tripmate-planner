@@ -78,6 +78,16 @@ async function launchBrowser() {
   }
 }
 
+// Phones Playwright doesn't list. Viewport = Safari's visible area, like the
+// built-in iPhone presets.
+const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const DEVICES = {
+  "iPhone Air": { userAgent: IPHONE_UA, viewport: { width: 420, height: 727 }, screen: { width: 420, height: 912 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, defaultBrowserType: "webkit" },
+};
+
+/** Every current iPhone width, narrowest first: 375, 390, 393, 402, 420, 430, 440. */
+const PHONE_SIZES = ["iPhone SE (3rd gen)", "iPhone 17e", "iPhone 16", "iPhone 17 Pro", "iPhone Air", "iPhone 16 Plus", "iPhone 17 Pro Max"];
+
 // PostgREST-style filters: eq.x, neq.x, in.(a,b), is.null
 function matches(row, params) {
   for (const [k, v] of params.entries()) {
@@ -119,7 +129,11 @@ async function openApp(opts = {}) {
   const user = { id: uid, email: "qa@example.com", aud: "authenticated", role: "authenticated", user_metadata: { display_name: NAMES[uid] }, app_metadata: {} };
 
   const browser = await launchBrowser();
-  const context = await browser.newContext({ ...devices[device], deviceScaleFactor: scale });
+  // `device`: a Playwright device name, or a descriptor object for phones
+  // Playwright doesn't list yet (see DEVICES above).
+  const descriptor = typeof device === "string" ? (DEVICES[device] || devices[device]) : device;
+  if (!descriptor) throw new Error(`Unknown device "${device}"`);
+  const context = await browser.newContext({ ...descriptor, deviceScaleFactor: scale });
   await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [
     `sb-${PROJECT_REF}-auth-token`,
     JSON.stringify({ access_token: jwt, token_type: "bearer", expires_in: 86400 * 30, expires_at: exp, refresh_token: "r", user }),
@@ -190,4 +204,4 @@ async function openApp(opts = {}) {
   return { browser, context, page, errors, fixtures };
 }
 
-module.exports = { openApp, buildFixtures, TRIP, U1, U2 };
+module.exports = { openApp, buildFixtures, TRIP, U1, U2, PHONE_SIZES };

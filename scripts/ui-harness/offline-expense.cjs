@@ -69,7 +69,7 @@ async function addExpense(page, { amount, title, photo }) {
   await context.setOffline(true);
   await page.waitForTimeout(300);
   await shot(page, "1-offline");
-  check(await page.getByText("You're offline.").isVisible(), "offline status card shows");
+  check(await page.getByText("You can still add expenses.").isVisible(), "offline status card shows");
 
   await addExpense(page, { amount: 450, title: "Beach bar", photo });
   check(await page.getByText("No signal. It saves on your phone").isVisible(), "form says it saves on the phone");
