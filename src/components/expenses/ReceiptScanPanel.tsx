@@ -54,9 +54,12 @@ export function ReceiptScanPanel({ state, previewUrl, summary, errorMessage, onC
             {(["left-0 top-0 border-l-2 border-t-2 rounded-tl-xl", "right-0 top-0 border-r-2 border-t-2 rounded-tr-xl", "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-xl", "right-0 bottom-0 border-r-2 border-b-2 rounded-br-xl"] as const).map((pos) => (
               <span key={pos} className={cn("absolute h-5 w-5 border-white rx-viewfinder", pos)} />
             ))}
-            <div className="pointer-events-none absolute inset-x-1 h-10 rx-scan-laser">
-              <div className="h-full w-full bg-gradient-to-b from-transparent via-[#5EEAD4]/45 to-transparent" />
-              <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-[#99F6E4] shadow-[0_0_12px_3px_rgba(94,234,212,0.8)]" />
+            {/* Laser is clipped to the receipt image so it never sweeps past it. */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+              <div className="absolute inset-x-0 h-10 rx-scan-laser">
+                <div className="h-full w-full bg-gradient-to-b from-transparent via-[#5EEAD4]/45 to-transparent" />
+                <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-[#99F6E4] shadow-[0_0_10px_2px_rgba(94,234,212,0.7)]" />
+              </div>
             </div>
           </div>
 

@@ -33,7 +33,10 @@ type TripStatus = "live" | "countdown" | "upcoming" | "ended" | "no-dates";
 function getTripStatus(
   start: string | null,
   end: string | null,
+  endedAt?: string | null,
 ): { status: TripStatus; daysToGo?: number; missingEnd?: boolean } {
+  // Explicitly ended by the group ("End trip")
+  if (endedAt) return { status: "ended" };
   // No start_date → draft (can't classify on the timeline)
   if (!start) return { status: "no-dates" };
   const today = new Date();
@@ -717,7 +720,7 @@ export default function TripList() {
       );
 
       const enriched: EnrichedTrip[] = data.map((t) => {
-        const statusInfo = getTripStatus(t.tentative_start_date, t.tentative_end_date);
+        const statusInfo = getTripStatus(t.tentative_start_date, t.tentative_end_date, t.ended_at);
         // Prefer the user-chosen `trip_name` (PR #231); fall back to the
         // legacy `name` so unmigrated rows still render.
         const displayName = ((t as any).trip_name as string | null) || t.name;

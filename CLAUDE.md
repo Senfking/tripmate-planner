@@ -40,6 +40,7 @@
 - Store as ISO 8601 strings in UTC.
 - Use date-fns for manipulation and formatting.
 - Never use "today + N days" as fallback for trip dates.
+- A trip is over when `trips.ended_at` is set ("End trip", reversible) or its end date has passed. Use `isTripEnded()` / `canEndTrip()` and the mutations in `src/hooks/useTripLifecycle.ts`; don't re-derive it from dates alone.
 
 ### Known Pitfalls
 - exchange_rate_cache only has EUR/USD/GBP bases. Cross-calculation needed for other currencies (use EUR as intermediary).

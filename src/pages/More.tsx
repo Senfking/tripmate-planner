@@ -1178,7 +1178,13 @@ const More = () => {
 
       {/* ── App version footer ── */}
       <p className="text-center text-xs text-muted-foreground pb-4 mt-1">
-        Junto · v{__BUILD_TS__}
+        {/* Human-readable build date so "am I on the latest version?" is easy to answer. */}
+        Junto · Version {(() => {
+          const d = new Date(parseInt(__BUILD_TS__, 36));
+          return Number.isNaN(d.getTime())
+            ? __BUILD_TS__
+            : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        })()}
       </p>
 
       {/* ── PHOTO OPTIONS DRAWER ── */}

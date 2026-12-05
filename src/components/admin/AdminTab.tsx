@@ -8,7 +8,7 @@ import { friendlyErrorMessage } from "@/lib/supabaseErrors";
 import { expectAffectedRows } from "@/lib/safeMutate";
 import { ensureFreshSession } from "@/lib/sessionRefresh";
 import { useState } from "react";
-import { Copy, Loader2, Info, AlertTriangle, Pencil, Check, X } from "lucide-react";
+import { Copy, Loader2, Info, AlertTriangle, Pencil, Check, X, Flag, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 
 import { Card } from "@/components/ui/card";
@@ -36,6 +36,8 @@ import {
 
 import { MemberRow } from "./MemberRow";
 import { DeleteTripDialog } from "./DeleteTripDialog";
+import { TripDateEditor } from "@/components/trip/TripDateEditor";
+import { useTripLifecycle, canEndTrip } from "@/hooks/useTripLifecycle";
 
 interface AdminTabProps {
   tripId: string;
@@ -129,6 +131,16 @@ export function AdminTab({ tripId, myRole, tripName }: AdminTabProps) {
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState("");
+  const [datesOpen, setDatesOpen] = useState(false);
+  const { updateDates, endTrip, reopenTrip } = useTripLifecycle(tripId);
+  const tripStart = (trip?.tentative_start_date as string | null | undefined) ?? null;
+  const tripEnd = (trip?.tentative_end_date as string | null | undefined) ?? null;
+  const tripEndedAt = ((trip as { ended_at?: string | null } | undefined)?.ended_at) ?? null;
+  const tripDateLabel = tripStart && tripEnd
+    ? `${format(new Date(tripStart + "T00:00:00"), "d MMM")} – ${format(new Date(tripEnd + "T00:00:00"), "d MMM yyyy")}`
+    : tripStart
+    ? `From ${format(new Date(tripStart + "T00:00:00"), "d MMM yyyy")}`
+    : "No dates yet";
 
   const updateTripName = useMutation({
     mutationFn: async (name: string) => {
@@ -332,6 +344,47 @@ export function AdminTab({ tripId, myRole, tripName }: AdminTabProps) {
               )}
             </div>
 
+            {/* Dates */}
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">Dates</p>
+                <p className="text-sm text-muted-foreground truncate">{tripDateLabel}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground"
+                aria-label="Edit trip dates"
+                onClick={() => setDatesOpen(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            {/* Trip status: end / reopen */}
+            {trip && (tripEndedAt || canEndTrip(trip)) && (
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{tripEndedAt ? "Trip ended" : "Trip in progress"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {tripEndedAt
+                      ? `Ended ${format(new Date(tripEndedAt), "d MMM yyyy")}. Reopen if you're still travelling.`
+                      : "End it when you're back to move it to past trips and settle up."}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0 rounded-full px-3 text-[13px]"
+                  disabled={endTrip.isPending || reopenTrip.isPending}
+                  onClick={() => (tripEndedAt ? reopenTrip.mutate() : endTrip.mutate({ tentative_start_date: tripStart, tentative_end_date: tripEnd }))}
+                >
+                  {tripEndedAt ? <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> : <Flag className="mr-1.5 h-3.5 w-3.5" />}
+                  {tripEndedAt ? "Reopen" : "End trip"}
+                </Button>
+              </div>
+            )}
+
             {/* Share permission */}
             <div>
               <p className="text-sm font-medium">Who can generate share links?</p>
@@ -468,6 +521,15 @@ export function AdminTab({ tripId, myRole, tripName }: AdminTabProps) {
           </CollapsibleContent>
         </Collapsible>
       </section>
+
+      <TripDateEditor
+        open={datesOpen}
+        onOpenChange={setDatesOpen}
+        startDate={tripStart}
+        endDate={tripEnd}
+        onSave={(start, end) => updateDates.mutate({ start, end }, { onSuccess: () => setDatesOpen(false) })}
+        saving={updateDates.isPending}
+      />
     </div>
   );
 }
