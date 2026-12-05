@@ -1,0 +1,90 @@
+# Junto: product brief
+
+Read this before feature work. Last updated 2026-12-05.
+
+## What Junto is
+
+A mobile-first PWA for small groups of friends travelling together (typically 2 to 8 people). It is live at junto.pro and runs on Lovable hosting with a Lovable-managed Supabase backend.
+
+The landing page sells one promise: **"Split trip costs in seconds."** You snap a receipt, Junto reads every line and splits it across the group in any currency. Balances stay exact, and at the end everyone settles up in a tap.
+
+Most people use it from the iPhone home screen. Design and test for 375px wide screens (iPhone SE) and for the iPhone 14.
+
+## Strategy (decided Dec 2026)
+
+- **Money is the product.** Build and polish the loop: capture, then split, then settle, then pay.
+- **Don't invest in AI trip planning.** ChatGPT and similar tools are commoditising it. Keep the existing planner, itinerary and concierge features working, but don't extend them.
+- `ROADMAP.md` covers the AI Copilot and Save-from-social. **Both are parked.**
+- Why money comes first:
+  - A shared ledger that the whole group trusts is something a chatbot can't replace.
+  - Balances only work if every member joins, so the ledger pulls in the rest of the group.
+  - Settling up is a reason to come back after the trip.
+- The moments we design for:
+  - **Festivals and travel abroad:** bad signal, several currencies, and many small purchases.
+  - **The end of the trip:** who owes whom, and getting paid.
+
+## The core loop and where it lives
+
+| Step | What the user does | Key code |
+| --- | --- | --- |
+| Add expense | Opens the add-expense form or quick add, then sets amount, currency, who paid and who it was for | `src/components/expenses/ExpenseFormModal.tsx`, `QuickAddExpense.tsx`, `src/hooks/useExpenses.ts` |
+| Scan receipt | Takes a photo. The `scan-receipt` edge function extracts the merchant, total and line items | `ReceiptScanPanel.tsx`, `src/lib/expenseLineItems.ts`, `supabase/functions/scan-receipt` |
+| Split | Picks a split mode: equal (the default, also after a scan), custom amounts, percent, or by item (offered after a scan, never forced) | `ExpenseFormModal.tsx`, `ItemSplitPanel.tsx`, `LineItemClaimList.tsx` |
+| Currencies | Nothing to do: each expense keeps the exchange rate from when it was entered (`fx_rate`, `fx_base`, `settle_rate`, `settle_currency`), and the trip has one settlement currency | `refresh-exchange-rates` function, `exchange_rate_cache` (only EUR, USD and GBP bases; see CLAUDE.md) |
+| Balances | Checks who is up and who is down. The audit sheet explains each number | `BalancesSummary.tsx`, `BalanceAuditSheet.tsx`, `src/lib/settlementCalc.ts` |
+| Settle up | Sees the minimum set of transfers and records payments | `SettleUpSection.tsx`, `SettleConfirmDrawer.tsx` |
+| Pay | Taps "Pay Sam", which opens Revolut, PayPal or Wise links (PayPal with the amount filled in) or an IBAN to copy | `src/components/payments/PayDrawer.tsx`, `src/lib/paymentMethods.ts`, table `payment_methods` |
+| Get paid | Adds their own payment details under More, then "Get paid back" | `PaymentMethodsSheet.tsx`, `src/hooks/usePaymentMethods.ts` |
+| End trip | Uses "End trip", which is reversible and admin only. The trip then reads as over and the app nudges everyone to settle | `src/hooks/useTripLifecycle.ts`, `TripDateEditor.tsx`, column `trips.ended_at` |
+
+Other parts of the app still need to keep working but aren't a focus:
+
+- Trip dashboard (`TripHome`) with a bookings timeline.
+- Itinerary.
+- Ideas.
+- Decisions and polls.
+- Bookings parsed from emails and PDFs.
+- The AI trip builder and concierge.
+- Field Guide content (`/guides`).
+- Templates.
+- Admin (`/app/admin`).
+
+## Decisions already made (don't relitigate)
+
+**Add-expense form**
+- The "Paid by" chips put the current user first.
+- The "for whom" quick picks are "Everyone", "Only me" and "Only [name]".
+- An expense for a single person reads "X owes Y …". A "Paying back?" link turns it into a repayment.
+- The default split is **Equal**, including after a receipt scan.
+
+**Numbers and money**
+- Amounts use the UI font (IBM Plex Sans) with `tabular-nums`, not a monospace font.
+- Amount inputs show thousands separators.
+
+**Trips and payments**
+- Trip dates and the end/reopen actions sit behind the date chip on the trip home and in the trip settings.
+- Payment details are visible to the owner and to anyone who shares a trip with them (RLS: `shares_trip_with`).
+
+## Build queue (approved 2026-12-05, in this order)
+
+1. **Add expenses with no signal.**
+   - Today: offline, `ExpensesTab` shows "You're offline — showing last synced data". Adding an expense needs a connection, because mutations aren't queued.
+   - Goal: an expense added offline appears in the list straight away, marked as waiting to sync. It is stored on the device and sent automatically when the connection returns or the app is next opened.
+   - Retries must never create duplicates. Use a client-generated id or another idempotency key.
+   - Decide explicitly how receipt photos behave offline: either queue them or skip the scan and allow a manual amount.
+   - While items are pending, balances say so.
+   - Test it in the UI harness with `context.setOffline(true)`.
+2. **Trip wrap-up card.**
+   - Shown when a trip ends, or on demand.
+   - Content: total spent, what each person spent, who still owes whom, and the top categories.
+   - Rendered as a shareable image (Web Share API with a file, falling back to a download) with a junto.pro link.
+   - Purpose: get Junto shared into group chats.
+3. **"Remind [name]" via WhatsApp.**
+   - From Settle up, the person who is owed taps "Remind" and WhatsApp opens (wa.me or the share sheet).
+   - The message is friendly and pre-written: the amount, the trip, and a link that opens the pay screen for that debt.
+   - One tap. No automated reminders.
+
+## Open questions
+
+- **Payment details visibility.** Fine for friend groups. If trips start being shared with large or public groups, limit IBAN visibility to people you have actually split an expense with.
+- **Monetisation.** Not decided. The More page has a Free/Pro badge, and "Upgrade to Pro" only shows a "Coming soon" toast; nothing is gated. Don't add paywalls without asking the founder.
