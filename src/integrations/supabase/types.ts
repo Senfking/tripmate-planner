@@ -1938,6 +1938,7 @@ export type Database = {
           destination_image_url: string | null
           emoji: string | null
           enabled_modules: NonNullable<Json>
+          ended_at: string | null
           id: string
           itinerary_title: string | null
           name: string
@@ -1963,6 +1964,7 @@ export type Database = {
           destination_image_url?: string | null
           emoji?: string | null
           enabled_modules?: NonNullable<Json>
+          ended_at?: string | null
           id?: string
           itinerary_title?: string | null
           name: string
@@ -1987,6 +1989,7 @@ export type Database = {
           destination_image_url?: string | null
           emoji?: string | null
           enabled_modules?: NonNullable<Json>
+          ended_at?: string | null
           id?: string
           itinerary_title?: string | null
           name?: string

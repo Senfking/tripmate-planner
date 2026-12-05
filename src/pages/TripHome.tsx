@@ -19,6 +19,7 @@ import { TripDashboard } from "@/components/trip/TripDashboard";
 import { MemberListSheet } from "@/components/trip/MemberListSheet";
 import { AttendanceInviteOverlay } from "@/components/trip/AttendanceInviteOverlay";
 import { TripDateEditor } from "@/components/trip/TripDateEditor";
+import { useTripLifecycle, canEndTrip } from "@/hooks/useTripLifecycle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { useTripRealtime, type ConnectionStatus } from "@/hooks/useTripRealtime";
@@ -205,22 +206,7 @@ export default function TripHome() {
   const [builderOpen, setBuilderOpen] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  const updateTripDates = useMutation({
-    mutationFn: async ({ start, end }: { start: string | null; end: string | null }) => {
-      const { error } = await supabase
-        .from("trips")
-        .update({ tentative_start_date: start, tentative_end_date: end })
-        .eq("id", tripId!);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["trip", tripId] });
-      qc.invalidateQueries({ queryKey: ["trips", user?.id] });
-      setDateEditorOpen(false);
-      toast.success("Trip dates updated");
-    },
-    onError: () => toast.error("Failed to update dates"),
-  });
+  const { updateDates: updateTripDates, endTrip, reopenTrip } = useTripLifecycle(tripId);
   const heroRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -631,6 +617,7 @@ export default function TripHome() {
   const tripPhase = (() => {
     const start = trip?.tentative_start_date ? parseISO(trip.tentative_start_date) : null;
     const end = trip?.tentative_end_date ? parseISO(trip.tentative_end_date) : start;
+    if ((trip as { ended_at?: string | null } | undefined)?.ended_at) return { label: "Trip ended", live: false };
     if (!start) return { label: "Trip", live: false };
     const today = new Date();
     const toStart = differenceInCalendarDays(start, today);
@@ -788,12 +775,18 @@ export default function TripHome() {
                 {toTitleCase(trip.destination)}
               </span>
             )}
-            {(trip?.tentative_start_date || trip?.tentative_end_date) && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-2.5 py-1 text-xs font-medium text-foreground">
-                <Calendar className="h-3 w-3" />
-                {formatDateRange(trip?.tentative_start_date ?? null, trip?.tentative_end_date ?? null)}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setDateEditorOpen(true)}
+              aria-label="Edit trip dates"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98]"
+            >
+              <Calendar className="h-3 w-3" />
+              {trip?.tentative_start_date || trip?.tentative_end_date
+                ? formatDateRange(trip?.tentative_start_date ?? null, trip?.tentative_end_date ?? null)
+                : "Add dates"}
+              <Pencil className="h-3 w-3 text-muted-foreground" />
+            </button>
           </div>
         </div>
 
@@ -889,8 +882,13 @@ export default function TripHome() {
         onOpenChange={setDateEditorOpen}
         startDate={trip.tentative_start_date}
         endDate={trip.tentative_end_date}
-        onSave={(start, end) => updateTripDates.mutate({ start, end })}
+        onSave={(start, end) => updateTripDates.mutate({ start, end }, { onSuccess: () => setDateEditorOpen(false) })}
         saving={updateTripDates.isPending}
+        endedAt={(trip as { ended_at?: string | null }).ended_at ?? null}
+        canEnd={isAdmin && canEndTrip(trip)}
+        onEndTrip={() => endTrip.mutate(trip, { onSuccess: () => setDateEditorOpen(false) })}
+        onReopenTrip={isAdmin ? () => reopenTrip.mutate(undefined, { onSuccess: () => setDateEditorOpen(false) }) : undefined}
+        lifecyclePending={endTrip.isPending || reopenTrip.isPending}
       />
 
       {/* Cover image menu drawer */}

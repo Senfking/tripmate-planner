@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,7 +12,7 @@ import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Lightbulb, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
+import { CalendarIcon, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
@@ -52,6 +52,24 @@ function splitByWeights(total: number, ids: string[], weights: number[]) {
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+}
+
+function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] || name;
+}
+
+/** First name, or the full name when two members share a first name. */
+function shortName(m: MemberProfile, all: MemberProfile[]) {
+  const f = firstName(m.displayName);
+  return all.some((o) => o.userId !== m.userId && firstName(o.displayName) === f) ? m.displayName : f;
+}
+
+/** "1234.5" -> "1,234.5" (keeps a trailing "." while typing). */
+function formatAmountInput(raw: string) {
+  if (!raw) return "";
+  const [int, dec] = raw.split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return dec !== undefined ? `${grouped}.${dec}` : grouped;
 }
 
 
@@ -447,22 +465,24 @@ export function ExpenseFormModal({
   const hasValidPayer = members.some((member) => member.userId === payerId);
   const canSubmit = title.trim() && parsedAmount > 0 && hasValidPayer && selectedMembers.size > 0 && customValid;
 
-  // Settlement auto-detection
-  const looksLikeSettlement = useMemo(() => {
-    if (category === "settlement") return false;
-    if (settlementDismissed) return false;
-    if (selectedMembers.size !== 1) return false;
-    const soleRecipient = Array.from(selectedMembers)[0];
-    if (soleRecipient === payerId) return false;
-    if (parsedAmount <= 0) return false;
-    return true;
-  }, [category, settlementDismissed, selectedMembers, payerId, parsedAmount]);
+  // Exactly one person on the split: "X paid, it was for Y" (or a personal expense).
+  const soleRecipientId = selectedMembers.size === 1 ? Array.from(selectedMembers)[0] : null;
+  const soleRecipientName = useMemo(
+    () => (soleRecipientId ? members.find((m) => m.userId === soleRecipientId)?.displayName || "Unknown" : ""),
+    [soleRecipientId, members],
+  );
+  /** "you" for the current user, otherwise a short display name. */
+  const nameFor = useCallback((uid: string | null | undefined) => {
+    const m = members.find((mm) => mm.userId === uid);
+    if (!m) return "Someone";
+    return m.userId === user?.id ? "you" : shortName(m, members);
+  }, [members, user?.id]);
 
-  const soleRecipientName = useMemo(() => {
-    if (!looksLikeSettlement) return "";
-    const uid = Array.from(selectedMembers)[0];
-    return members.find((m) => m.userId === uid)?.displayName || "Unknown";
-  }, [looksLikeSettlement, selectedMembers, members]);
+  // Payer chips: you first, then everyone else in trip order.
+  const payerOptions = useMemo(
+    () => [...members].sort((a, b) => Number(b.userId === user?.id) - Number(a.userId === user?.id)),
+    [members, user?.id],
+  );
 
   const payerName = useMemo(() => {
     return members.find((m) => m.userId === payerId)?.displayName || "Unknown";
@@ -585,7 +605,8 @@ export function ExpenseFormModal({
         setScannedLineItems(items);
         setItemAssignments({});
         setQuantityAssignments({});
-        setSplitMode("byItem");
+        // Keep the current split (Equal by default); "By item" is offered
+        // as an option instead of forcing everyone to assign every line.
         if (!scannedAmount) {
           countUpAmount(sumLineItemTotals(items));
         }
@@ -689,6 +710,43 @@ export function ExpenseFormModal({
     ? "Split doesn't add up"
     : null;
 
+  // Amount shows thousands separators ("1,234.50"); state keeps the raw number.
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const amountCaretRef = useRef<number | null>(null);
+  const amountDisplay = formatAmountInput(amount);
+  useLayoutEffect(() => {
+    const el = amountInputRef.current;
+    const want = amountCaretRef.current;
+    if (!el || want == null || document.activeElement !== el) return;
+    amountCaretRef.current = null;
+    let seen = 0;
+    let pos = 0;
+    while (pos < amountDisplay.length && seen < want) {
+      if (amountDisplay[pos] !== ",") seen++;
+      pos++;
+    }
+    el.setSelectionRange(pos, pos);
+  }, [amountDisplay]);
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let v = e.target.value;
+    const caret = e.target.selectionStart ?? v.length;
+    // A comma the user just typed is a decimal separator (European keypads);
+    // every other comma is our own thousands grouping.
+    if (v.length > amountDisplay.length && caret > 0 && v[caret - 1] === "," && !v.includes(".")) {
+      v = `${v.slice(0, caret - 1)}.${v.slice(caret)}`;
+    }
+    let raw = v.replace(/,/g, "");
+    let rawCaret = v.slice(0, caret).replace(/,/g, "").length;
+    // Backspace over a grouping comma deletes the digit before it.
+    if (raw === amount && v.length < amountDisplay.length && rawCaret > 0) {
+      raw = raw.slice(0, rawCaret - 1) + raw.slice(rawCaret);
+      rawCaret -= 1;
+    }
+    if (!/^\d*\.?\d{0,2}$/.test(raw)) return;
+    amountCaretRef.current = rawCaret;
+    setAmount(raw);
+  };
+
   const chip = (active: boolean) =>
     cn(
       "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 h-9 text-[13px] font-medium transition-colors active:scale-[0.97]",
@@ -727,15 +785,13 @@ export function ExpenseFormModal({
           </div>
         </div>
         <input
+          ref={amountInputRef}
           type="text"
           inputMode="decimal"
           autoComplete="off"
           aria-label="Amount"
-          value={amount}
-          onChange={(e) => {
-            const v = e.target.value.replace(",", ".");
-            if (/^\d*\.?\d{0,2}$/.test(v)) setAmount(v);
-          }}
+          value={amountDisplay}
+          onChange={handleAmountChange}
           placeholder="0.00"
           className="mt-1 w-full bg-transparent !text-[40px] font-bold leading-tight tracking-tight tabular-nums text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
         />
@@ -764,30 +820,25 @@ export function ExpenseFormModal({
       </div>
 
       {/* Paid by + date */}
-      <div className="grid grid-cols-[minmax(0,1fr),auto] gap-2">
-        <div className="space-y-2 min-w-0">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
           <span className={sectionLabel}>Paid by</span>
-          <Select value={payerId} onValueChange={setPayerId}>
-            <SelectTrigger className="h-11 rounded-xl">
-              <SelectValue placeholder="Select payer" />
-            </SelectTrigger>
-            <SelectContent>
-              {members.map((m) => (
-                <SelectItem key={m.userId} value={m.userId}>
-                  {m.displayName}{m.userId === user?.id ? " (you)" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <span className={sectionLabel}>Date</span>
           <Popover>
             <PopoverTrigger asChild>
-              <Button key={`date-${filledPulse}`} variant="outline" className={cn("h-11 rounded-xl px-3 font-normal", filledPulse > 0 && "rx-field-flash")} style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}>
-                <CalendarIcon className="mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                {incurredOn ? format(parse(incurredOn, "yyyy-MM-dd", new Date()), "d MMM") : "Pick"}
-              </Button>
+              <button
+                key={`date-${filledPulse}`}
+                type="button"
+                className={cn("-my-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted", filledPulse > 0 && "rx-field-flash")}
+                style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}
+                aria-label="Expense date"
+              >
+                <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                {!incurredOn
+                  ? "Pick date"
+                  : incurredOn === format(new Date(), "yyyy-MM-dd")
+                  ? "Today"
+                  : format(parse(incurredOn, "yyyy-MM-dd", new Date()), "EEE d MMM")}
+              </button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
               <Calendar
@@ -800,13 +851,34 @@ export function ExpenseFormModal({
             </PopoverContent>
           </Popover>
         </div>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Paid by">
+          {payerOptions.map((m) => {
+            const active = m.userId === payerId;
+            return (
+              <button
+                key={m.userId}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setPayerId(m.userId)}
+                className={cn(chip(active), "h-10 pl-1 pr-3.5")}
+              >
+                <Avatar className="h-8 w-8">
+                  {m.avatarUrl && <AvatarImage src={m.avatarUrl} alt="" />}
+                  <AvatarFallback className={cn("text-[11px] font-semibold", active ? "bg-white/20 text-white" : "bg-[#0D9488]/10 text-[#0D9488]")}>{initials(m.displayName)}</AvatarFallback>
+                </Avatar>
+                {m.userId === user?.id ? "You" : shortName(m, members)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Split */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="space-y-2">
           <span className={sectionLabel}>Split</span>
-          <div className="flex rounded-full bg-muted p-0.5">
+          <div className="flex w-full rounded-full bg-muted p-0.5" role="tablist" aria-label="How to split">
             {[...SPLIT_MODES, ...((scannedLineItems.length > 0 || splitMode === "byItem") ? [{ value: "byItem", label: "By item" } as const] : [])].map((mode) => (
               <button
                 key={mode.value}
@@ -824,7 +896,7 @@ export function ExpenseFormModal({
                   }
                 }}
                 className={cn(
-                  "h-8 rounded-full px-3 text-[12px] font-semibold transition-colors",
+                  "h-8 min-w-0 flex-auto whitespace-nowrap rounded-full px-2 text-[12.5px] font-semibold transition-colors",
                   splitMode === mode.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
@@ -885,27 +957,47 @@ export function ExpenseFormModal({
           </>
         ) : (
           <>
-            {members.length >= 2 && (splitMode === "equal" || splitMode === "shares") && (
+            {members.length >= 2 && (
               <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {[{ id: "__all", label: "Everyone" }, ...members.map((m) => ({ id: m.userId, label: m.userId === user?.id ? "Only me" : `Only ${m.displayName.split(" ")[0]}` }))].map((q) => {
+                {[
+                  { id: "__all", label: "Everyone" },
+                  ...payerOptions.map((m) => ({ id: m.userId, label: m.userId === user?.id ? "Only me" : `Only ${shortName(m, members)}` })),
+                ].map((q) => {
+                  const everyone = defaultSelectedMemberIds.length > 0 ? defaultSelectedMemberIds : members.map((m) => m.userId);
                   const active = q.id === "__all"
-                    ? members.every((m) => selectedMembers.has(m.userId))
+                    ? selectedMembers.size === everyone.length && everyone.every((id) => selectedMembers.has(id))
                     : selectedMembers.size === 1 && selectedMembers.has(q.id);
                   return (
                     <button
                       key={q.id}
                       type="button"
-                      onClick={() => setSelectedMembers(new Set(q.id === "__all" ? members.map((m) => m.userId) : [q.id]))}
-                      className={cn(
-                        "h-7 shrink-0 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-medium transition-colors",
-                        active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:text-foreground",
-                      )}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSelectedMembers(new Set(q.id === "__all" ? everyone : [q.id]));
+                        // One person carries the whole amount: amounts/% would
+                        // just ask them to type the total again.
+                        if (q.id !== "__all" && (splitMode === "custom" || splitMode === "percent")) {
+                          setSplitMode("equal");
+                          setCustomAmounts({});
+                        }
+                      }}
+                      className={cn(chip(active), "h-8 px-3 text-[12.5px]")}
                     >
                       {q.label}
                     </button>
                   );
                 })}
               </div>
+            )}
+            {scannedLineItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSplitMode("byItem")}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-muted/50"
+              >
+                <span>Ordered different things? Split the receipt by item</span>
+                <span className="shrink-0 font-semibold text-[#0D9488]">{scannedLineItems.filter((i) => !i.is_shared).length} items</span>
+              </button>
             )}
             <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
               {members.map((m) => {
@@ -1016,15 +1108,34 @@ export function ExpenseFormModal({
         )}
       </div>
 
-      {/* Settlement auto-detect banner */}
-      {looksLikeSettlement && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-800 p-3">
-          <Lightbulb className="h-4 w-4 text-amber-600 shrink-0" />
-          <p className="flex-1 text-xs text-amber-800 dark:text-amber-300">
-            Is this you paying {soleRecipientName} back? Repayments settle balances and don't count as trip spending.
+      {/* Who owes whom when the expense is for one person */}
+      {soleRecipientId && parsedAmount > 0 && splitMode !== "byItem" && (
+        <div className="rx-fade-up flex items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2.5">
+          <p className="min-w-0 text-[13px] text-foreground">
+            {category === "settlement" ? (
+              <>Repayment: <span className="font-semibold">{nameFor(payerId)}</span> paid <span className="font-semibold">{nameFor(soleRecipientId)}</span> back</>
+            ) : soleRecipientId === payerId ? (
+              <span className="text-muted-foreground">Just for {nameFor(payerId)}. No one owes anything.</span>
+            ) : (
+              <>
+                <span className="font-semibold">{nameFor(soleRecipientId) === "you" ? "You" : nameFor(soleRecipientId)}</span>{" "}
+                {nameFor(soleRecipientId) === "you" ? "owe" : "owes"}{" "}
+                <span className="font-semibold">{nameFor(payerId)}</span>{" "}
+                <span className="font-semibold tabular-nums">{formatCurrency(parsedAmount, currency)}</span>
+              </>
+            )}
           </p>
-          <Button type="button" size="sm" variant="outline" className="h-8 text-xs border-amber-300 text-amber-700 hover:bg-amber-100" onClick={handleAcceptSettlement}>Repayment</Button>
-          <Button type="button" size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground" onClick={() => setSettlementDismissed(true)}>Expense</Button>
+          {soleRecipientId !== payerId && !receiptFile && (
+            category === "settlement" ? (
+              <button type="button" onClick={() => setCategory("other")} className="shrink-0 text-[12px] font-semibold text-muted-foreground">
+                Undo
+              </button>
+            ) : (
+              <button type="button" onClick={handleAcceptSettlement} className="shrink-0 text-[12px] font-semibold text-[#0D9488]">
+                Paying back?
+              </button>
+            )
+          )}
         </div>
       )}
 
