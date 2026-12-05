@@ -1,5 +1,7 @@
 # Junto — Product Roadmap
 
+> **Status (Dec 2026):** Junto is now expense-first. The current strategy and build queue live in [`docs/PRODUCT.md`](docs/PRODUCT.md). The AI Copilot and Save-from-social specs below are parked ideas, not the plan; don't build them unless the founder revives them.
+
 ## Phase 1 — Foundation (Current)
 Core trip planning features: trip dashboard, itinerary, expenses, bookings, decisions, AI concierge, Google Places integration, collaborative realtime editing.
 

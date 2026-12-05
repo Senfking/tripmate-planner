@@ -1,0 +1,54 @@
+# UI harness
+
+This harness opens the app on the local vite dev server as a fake signed-in user, so you can screenshot and click through screens without a real account or database. It intercepts Supabase REST calls and answers them from in-memory fixtures (`harness.cjs`).
+
+The fixture trip has two members:
+- **Alex**: the owner, with Revolut, PayPal and IBAN saved.
+- **Sam**: a member.
+
+The trip has five THB expenses and settles in AED.
+
+Writes (POST, PATCH, DELETE) update the fixtures. This means flows like adding an expense, ending a trip or saving payment details behave as they would for real.
+
+The e2e suite in `e2e/` is different: it runs against production with a real test account. Use this harness for fast visual checks during development.
+
+## Run
+
+```bash
+npx vite --port 5174 --host 127.0.0.1    # in the background
+node scripts/ui-harness/shot.cjs /app/trips/:trip/expenses expenses.png
+DEVICE="iPhone SE" AS=member node scripts/ui-harness/shot.cjs /app/trips/:trip/expenses sam-se.png
+```
+
+## Scripted flows
+
+```js
+const { openApp, TRIP } = require("./scripts/ui-harness/harness.cjs");
+(async () => {
+  const { browser, page, context } = await openApp({ path: `/app/trips/${TRIP}/expenses`, as: "member" });
+  await page.getByRole("button", { name: /Pay Alex/ }).click();
+  await page.screenshot({ path: "pay.png" });
+  await context.setOffline(true);          // test offline behaviour
+  await browser.close();
+})();
+```
+
+## Options
+
+`openApp` takes these options:
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `path` | any app path | the trip home |
+| `as` | `"owner"`, `"member"` | `"owner"` |
+| `rich` | extra expenses and bookings | on |
+| `paymentMethods` | saved payment details | on |
+| `device` | Playwright device name | iPhone 14 |
+| `scale` | device pixel scale. Use 2 for screenshots people will see | 1 |
+| `fixtures` | per-table overrides | none |
+
+## Limits
+
+- Edge functions such as receipt scanning are not mocked. Stub them with an extra `page.route` when you need one.
+- Realtime is disabled.
+- Filters are a small subset of PostgREST: `eq`, `neq`, `in`, `is.null`. Ordering and joins come back exactly as the fixtures are written.

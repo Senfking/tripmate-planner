@@ -18,6 +18,7 @@ describe("paymentMethods", () => {
     const o = paymentOptions(pm, 25.5, "eur");
     expect(o.find((x) => x.kind === "paypal")?.href).toBe("https://paypal.me/olivern/25.50EUR");
     expect(paymentOptions(pm, 25.5, "AED").find((x) => x.kind === "paypal")?.href).toBe("https://paypal.me/olivern");
+    expect(paymentOptions(pm, 1234.6, "JPY").find((x) => x.kind === "paypal")?.href).toBe("https://paypal.me/olivern/1235JPY");
     expect(o.find((x) => x.kind === "revolut")?.href).toBe("https://revolut.me/olivern");
   });
 });

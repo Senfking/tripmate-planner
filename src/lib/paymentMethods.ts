@@ -26,6 +26,8 @@ const PAYPAL_CURRENCIES = new Set([
   "AUD", "BRL", "CAD", "CNY", "CZK", "DKK", "EUR", "HKD", "HUF", "ILS", "JPY", "MYR", "MXN",
   "TWD", "NZD", "NOK", "PHP", "PLN", "GBP", "SGD", "SEK", "CHF", "THB", "USD",
 ]);
+// PayPal rejects decimals for these.
+const PAYPAL_WHOLE_UNITS = new Set(["HUF", "JPY", "TWD"]);
 
 /** "@oliver", "revolut.me/oliver", "https://paypal.me/oliver/10" -> "oliver". */
 export function cleanHandle(raw: string): string {
@@ -69,7 +71,8 @@ export function paymentOptions(pm: PaymentMethods | null | undefined, amount: nu
     out.push({ kind: "revolut", label: "Revolut", display: `@${pm.revolut}`, href: `https://revolut.me/${encodeURIComponent(pm.revolut)}` });
   }
   if (pm.paypal) {
-    const amt = amount > 0 && PAYPAL_CURRENCIES.has(cur) ? `/${amount.toFixed(2)}${cur}` : "";
+    const value = PAYPAL_WHOLE_UNITS.has(cur) ? String(Math.round(amount)) : amount.toFixed(2);
+    const amt = amount > 0 && PAYPAL_CURRENCIES.has(cur) ? `/${value}${cur}` : "";
     out.push({ kind: "paypal", label: "PayPal", display: `paypal.me/${pm.paypal}`, href: `https://paypal.me/${encodeURIComponent(pm.paypal)}${amt}` });
   }
   if (pm.wise) {

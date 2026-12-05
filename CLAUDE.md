@@ -1,5 +1,11 @@
 # JUNTO — Claude Code Instructions
 
+## Start here
+- **Product context, strategy and the build queue: `docs/PRODUCT.md`.** Read it before feature work. Junto is expense-first: capture, then split, then settle, then pay. `ROADMAP.md` is a list of longer-term ideas, and its AI Copilot and Save-from-social sections are parked.
+- **Look and feel: `docs/DESIGN.md`.** Read it before any UI work.
+- **Keep both docs current.** When a product decision is made or a build-queue item ships, update `docs/PRODUCT.md` in the same PR. When a UI convention changes, update `docs/DESIGN.md`.
+- The founder is non-technical. Explain outcomes in plain language, recommend one option instead of listing many, and push back on weak ideas.
+
 ## Stack
 - Frontend: React 18, Vite, TypeScript, Tailwind CSS
 - Backend: Supabase (PostgreSQL, Auth, Realtime, Storage, Edge Functions in Deno)
@@ -91,6 +97,43 @@
 ## Common Commands
 - npm run dev — start local dev server
 - npm run build — production build
+- npm test — unit tests (vitest)
+- npx tsc --noEmit -p tsconfig.app.json — typecheck
+- npm run lint — eslint. Some older files have known `any` errors; don't add new ones.
+
+## Shipping (Claude Code sessions)
+The founder has authorised Claude Code sessions to merge to `main` and publish to junto.pro once checks pass.
+
+**Ship a change**
+1. Work on the session branch and open a PR to `main`. The PR body is in plain language: what users will notice.
+2. Before merging, run typecheck, lint, `npm test` and `npm run build`. For UI changes, also take screenshots with `scripts/ui-harness/`.
+3. Squash-merge with `gh api -X PUT repos/Senfking/tripmate-planner/pulls/<n>/merge -f merge_method=squash`.
+   - Re-using a branch after a squash merge causes conflicts.
+   - If `origin/main` has nothing that isn't already in the branch, resolve them with `git merge -s ours origin/main`. Check first with `git diff --quiet HEAD origin/main`.
+   - Otherwise merge properly.
+
+**Publish**
+1. Lovable pulls `main` from GitHub automatically, usually within a few minutes.
+2. Confirm the sync with the Lovable MCP `read_file` on a file you changed. Project id: `5a6b448c-9336-4d25-95b4-4b040a20c106`.
+3. Call `deploy_project`. Publishing is asynchronous.
+4. Poll `https://junto.pro/` until the `/assets/index-*.js` hash changes, then grep the new chunks for a string you added.
+5. Users confirm they have the new build on More, which shows "Junto · Version <date, time>".
+
+**Lovable credits**
+- `send_message` to the Lovable agent costs the founder credits.
+- Use it only for what can't be done from GitHub: Edge Function deploys and adding secrets.
+- Batch everything into one message.
+- Frontend code and migrations go through GitHub.
+
+**Database changes**
+1. Write an idempotent migration in `supabase/migrations/` (`if not exists`, `drop policy if exists`), including RLS.
+2. Apply it to the live database with the Lovable MCP `query_database`.
+3. Verify the columns, policies and grants.
+4. Update `src/integrations/supabase/types.ts` by hand.
+
+## UI checks without real accounts
+- `scripts/ui-harness/` opens the app on the local vite dev server as a fake signed-in user, with the Supabase REST calls answered from fixtures.
+- Use it to screenshot and click through UI changes at phone sizes before shipping. See its README.
 
 ## Package Manager
 - **npm** is the canonical package manager. `package-lock.json` is the source of truth.
