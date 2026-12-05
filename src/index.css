@@ -172,10 +172,11 @@ html.dark, html.dark body, html.dark #root {
     letter-spacing: -0.3px;
   }
 
-  /* Tabular/numeric data uses IBM Plex Mono for precise alignment */
+  /* Amounts and other figures: the UI sans with tabular (equal-width)
+     digits, so columns line up without a monospace "code" look. */
   .tabular-nums {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-feature-settings: "tnum" 1;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
   }
 }
 

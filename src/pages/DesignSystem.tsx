@@ -319,7 +319,7 @@ className="bg-white/15 text-white border border-white/20"`}</CodeSnippet>
             {/* Data scale */}
             <div className="mb-10">
               <SubLabel>Data Scale — Numbers as Features</SubLabel>
-              <p className="text-xs text-muted-foreground mb-4">Large numbers should feel like a feature, not just text. Always use IBM Plex Mono with tabular-nums.</p>
+              <p className="text-xs text-muted-foreground mb-4">Large numbers should feel like a feature, not just text. Use the UI sans with the tabular-nums class (equal-width digits), never a monospace font.</p>
               <div className="grid sm:grid-cols-3 gap-4 mb-4">
                 <div className="rounded-2xl border border-gray-100 p-5 text-center">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-muted-foreground mb-2">Hero Balance</p>

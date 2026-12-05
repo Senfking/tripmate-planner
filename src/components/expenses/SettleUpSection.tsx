@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Settlement, formatCurrency } from "@/lib/settlementCalc";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { SettleConfirmDrawer } from "./SettleConfirmDrawer";
+import { PayDrawer } from "@/components/payments/PayDrawer";
+import { PaymentMethodsSheet } from "@/components/payments/PaymentMethodsSheet";
+import { usePaymentMethodsFor, useMyPaymentMethods } from "@/hooks/usePaymentMethods";
+import { hasPaymentMethods } from "@/lib/paymentMethods";
+import { cn } from "@/lib/utils";
 
 export interface SettlementProgress {
   /** pairKey = `${from}→${to}` */
@@ -34,10 +38,15 @@ interface Props {
 export function SettleUpSection({ settlements, currency, settlementProgress, totalSettledOverall, onSettle }: Props) {
   const { user } = useAuth();
   const [confirmSettlement, setConfirmSettlement] = useState<Settlement | null>(null);
+  const [paySettlement, setPaySettlement] = useState<Settlement | null>(null);
+  const [editMethodsOpen, setEditMethodsOpen] = useState(false);
+  const { data: methodsByUser } = usePaymentMethodsFor(settlements.map((s) => s.to));
+  const { data: myMethods, isFetched: myMethodsLoaded } = useMyPaymentMethods();
 
   if (settlements.length === 0) return null;
 
   const progressMap = new Map(settlementProgress.map((p) => [p.pairKey, p]));
+  const owedToMe = settlements.some((s) => s.to === user?.id);
 
   return (
     <>
@@ -56,39 +65,32 @@ export function SettleUpSection({ settlements, currency, settlementProgress, tot
           const progressPct = hasProgress
             ? Math.min(100, Math.round((progress.totalSettled / progress.totalOwed) * 100))
             : 0;
+          const recipientHasMethods = hasPaymentMethods(methodsByUser?.[s.to]);
 
           return (
             <div
               key={i}
-              className={`rounded-lg border p-2.5 ${
-                iAmDebtor
-                  ? "border-l-[3px] border-l-teal-400 bg-teal-50/30 dark:bg-teal-950/20"
-                  : iAmCreditor
-                  ? "border-l-[3px] border-l-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20"
-                  : "opacity-60"
-              }`}
+              className={cn("rounded-2xl border border-border bg-card p-3", !iAmDebtor && !iAmCreditor && "opacity-60")}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-sm min-w-0">
+                <div className="flex min-w-0 items-center gap-1.5 text-[14px]">
                   {iAmDebtor ? (
-                    <span>
-                      You owe <span className="font-medium">{s.toName}</span>
+                    <span className="truncate">
+                      You owe <span className="font-semibold">{s.toName}</span>
                     </span>
                   ) : iAmCreditor ? (
-                    <span>
-                      <span className="font-medium">{s.fromName}</span>
-                      <ArrowRight className="inline h-3.5 w-3.5 mx-1 text-muted-foreground" />
-                      You
+                    <span className="truncate">
+                      <span className="font-semibold">{s.fromName}</span> owes you
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">
-                      <span className="truncate max-w-[80px] inline-block align-bottom">{s.fromName}</span>
-                      <ArrowRight className="inline h-3.5 w-3.5 mx-1" />
-                      <span className="truncate max-w-[80px] inline-block align-bottom">{s.toName}</span>
+                    <span className="truncate text-muted-foreground">
+                      {s.fromName}
+                      <ArrowRight className="mx-1 inline h-3.5 w-3.5" />
+                      {s.toName}
                     </span>
                   )}
                 </div>
-                <span className="font-medium text-sm whitespace-nowrap">
+                <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">
                   {formatCurrency(s.amount, currency)}
                 </span>
               </div>
@@ -97,39 +99,79 @@ export function SettleUpSection({ settlements, currency, settlementProgress, tot
               {hasProgress && (
                 <div className="mt-2 space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>Settled so far: {formatCurrency(progress.totalSettled, currency)}</span>
-                    <span>{formatCurrency(progress.totalSettled, currency)} of {formatCurrency(progress.totalOwed, currency)}</span>
+                    <span>Settled so far</span>
+                    <span className="tabular-nums">{formatCurrency(progress.totalSettled, currency)} of {formatCurrency(progress.totalOwed, currency)}</span>
                   </div>
-                  <div className="h-1 w-full rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-teal-500 transition-all"
-                      style={{ width: `${progressPct}%` }}
-                    />
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-[#0D9488] transition-all" style={{ width: `${progressPct}%` }} />
                   </div>
                 </div>
               )}
 
-              {(iAmDebtor || iAmCreditor) && (
-                <div className="flex justify-end mt-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className={`h-7 text-xs gap-1.5 ${
-                      iAmDebtor
-                        ? "border-teal-300 text-teal-700 hover:bg-teal-50 dark:border-teal-700 dark:text-teal-400 dark:hover:bg-teal-950/40"
-                        : "border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                    }`}
-                    onClick={() => setConfirmSettlement(s)}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {iAmDebtor ? "I paid this" : "Mark as received"}
+              {iAmDebtor && (
+                <div className="mt-2.5 flex items-center justify-end gap-2">
+                  {recipientHasMethods ? (
+                    <>
+                      <Button variant="ghost" size="sm" className="h-8 rounded-full px-3 text-[12.5px] text-muted-foreground" onClick={() => setConfirmSettlement(s)}>
+                        Already paid
+                      </Button>
+                      <Button size="sm" className="h-8 rounded-full bg-[#0D9488] px-4 text-[12.5px] font-semibold text-white hover:bg-[#0F766E]" onClick={() => setPaySettlement(s)}>
+                        Pay {s.toName.split(" ")[0]}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-full px-3 text-[12.5px]" onClick={() => setPaySettlement(s)}>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> I paid this
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {iAmCreditor && (
+                <div className="mt-2.5 flex justify-end">
+                  <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-full px-3 text-[12.5px]" onClick={() => setConfirmSettlement(s)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Mark as received
                   </Button>
                 </div>
               )}
             </div>
           );
         })}
+
+        {owedToMe && myMethodsLoaded && !hasPaymentMethods(myMethods) && (
+          <button
+            type="button"
+            onClick={() => setEditMethodsOpen(true)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border">
+              <Wallet className="h-4 w-4 text-foreground" strokeWidth={1.75} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-foreground">Get paid back faster</span>
+              <span className="block text-[12px] text-muted-foreground">Add your Revolut, PayPal or IBAN so friends can pay in one tap.</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
       </div>
+
+      <PayDrawer
+        open={!!paySettlement}
+        onOpenChange={(open) => { if (!open) setPaySettlement(null); }}
+        recipientName={paySettlement?.toName ?? ""}
+        amount={paySettlement?.amount ?? 0}
+        currency={currency}
+        methods={paySettlement ? methodsByUser?.[paySettlement.to] : null}
+        onMarkPaid={() => {
+          const s = paySettlement;
+          setPaySettlement(null);
+          // Let the pay sheet close before the confirm sheet opens.
+          setTimeout(() => setConfirmSettlement(s), 250);
+        }}
+      />
+
+      <PaymentMethodsSheet open={editMethodsOpen} onOpenChange={setEditMethodsOpen} />
 
       <SettleConfirmDrawer
         settlement={confirmSettlement}
