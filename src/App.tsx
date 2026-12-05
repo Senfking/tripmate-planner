@@ -17,6 +17,7 @@ import { pushError } from "@/lib/errorBuffer";
 import { captureSupabaseFailure } from "@/lib/sentry";
 import ScrollToTop from "@/components/ScrollToTop";
 import ActivityTracker from "@/components/ActivityTracker";
+import { ExpenseOutboxSync } from "@/hooks/useExpenseOutbox";
 import { Loader2 } from "lucide-react";
 
 // Eagerly loaded (critical path)
@@ -205,6 +206,7 @@ function AppInner() {
         <AuthProvider>
           <ActivityTracker />
           <ExchangeRatePrefetch />
+          <ExpenseOutboxSync />
           <ErrorBoundaryWithUser>
           <Suspense fallback={<PageLoader />}>
           <Routes>

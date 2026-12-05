@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import { showErrorToast } from "@/lib/supabaseErrors";
 import { withAuthRetry } from "@/lib/safeQuery";
 import { expectAffectedRows } from "@/lib/safeMutate";
 import { isValidTripId } from "@/lib/tripId";
+import { submitExpense, outboxItemToRow, outboxItemToSplits, isOnline } from "@/lib/expenseOutbox";
+import { useOutboxContext, useOutboxSnapshot, type OutboxSyncState } from "@/hooks/useExpenseOutbox";
 
 // Belt-and-suspenders gate alongside `enabled: isValidTripId(tripId)`. JUNTO-3
 // observed `op="members_select"` firing with the literal string "undefined" as
@@ -69,11 +71,20 @@ export async function snapshotFxRate(
 ): Promise<{ fx_rate: number | null; fx_base: string | null }> {
   if (currency === "EUR") return { fx_rate: 1, fx_base: "EUR" };
   try {
-    const eurRates = await qc.fetchQuery({
-      queryKey: ["exchange-rates", "EUR"],
-      queryFn: fetchEurRates,
-      staleTime: 1000 * 60 * 60,
-    });
+    // Offline, fetchQuery would wait for the connection (React Query pauses
+    // fetches), so a cached rate wins. The DB trigger expenses_stamp_fx
+    // re-stamps the rate for the expense date on insert anyway.
+    const cached = qc.getQueryData<Record<string, number>>(["exchange-rates", "EUR"]);
+    const eurRates = cached && !isOnline()
+      ? cached
+      : await Promise.race([
+          qc.fetchQuery({
+            queryKey: ["exchange-rates", "EUR"],
+            queryFn: fetchEurRates,
+            staleTime: 1000 * 60 * 60,
+          }),
+          new Promise<Record<string, number>>((resolve) => setTimeout(() => resolve(cached ?? {}), 4000)),
+        ]);
     const rate = eurRates[currency];
     if (typeof rate === "number" && rate > 0) {
       return { fx_rate: rate, fx_base: "EUR" };
@@ -345,12 +356,14 @@ export function useExpenses(tripId: string) {
 
   // Add expense
   //
-  // Each Supabase call is wrapped in withAuthRetry individually rather than
-  // wrapping the whole mutationFn — the helper retries on auth errors, and
-  // an outer-level retry would re-INSERT the expense row, leaving an
-  // orphaned duplicate if the splits insert (or line-items RPC) is what
-  // actually failed.
+  // Goes through the outbox (src/lib/expenseOutbox.ts): saved on the phone
+  // first with an id generated here, then sent. With no signal it resolves
+  // `queued: true` and the outbox sends it later; retries can't duplicate it.
+  // networkMode "always": React Query would otherwise pause the mutation
+  // while offline and the form would spin until the signal came back.
+  const outboxCtx = useOutboxContext();
   const addExpense = useMutation({
+    networkMode: "always",
     mutationFn: async (params: {
       trip_id: string;
       title: string;
@@ -361,7 +374,8 @@ export function useExpenses(tripId: string) {
       payer_id: string;
       notes?: string;
       itinerary_item_id?: string | null;
-      receipt_image_path?: string | null;
+      /** Receipt photo; uploaded with the expense (later, if offline). */
+      receipt_file?: Blob | null;
       split_type: SplitType;
       splits: { user_id: string; share_amount: number }[];
       lineItems?: { name: string; quantity: number; unit_price: number | null; total_price: number; is_shared?: boolean }[];
@@ -372,87 +386,51 @@ export function useExpenses(tripId: string) {
       // can be torn down and re-created with a different tripId between when
       // the form opens and when the user submits; the form's own tripId is the
       // source of truth at mutation time.
-      const { splits, lineItems, itemAssignments, quantityAssignments, trip_id, ...expenseData } = params;
-
+      const { trip_id } = params;
       if (!isValidTripId(trip_id)) {
         throw new Error("Cannot add expense: trip context is missing. Please refresh the page.");
       }
+      if (!outboxCtx) throw new Error("You're signed out. Please sign in again.");
 
-      // Snapshot the EUR-base FX rate so settlement totals don't drift as the
-      // global exchange_rate_cache row is overwritten by cron.
+      // Snapshot the EUR-base FX rate so the pending row converts correctly
+      // before the server stamps its own.
       const fx = await snapshotFxRate(qc, params.currency);
 
-      const insertedExpense = await withAuthRetry<ExpenseRow>(
-        async () => {
-          const { data, error } = await supabase
-            .from("expenses")
-            .insert({ ...expenseData, trip_id, fx_rate: fx.fx_rate, fx_base: fx.fx_base } as any)
-            .select("*")
-            .single();
-          if (error) throw error;
-          return data as ExpenseRow;
+      return submitExpense(outboxCtx, {
+        userId: outboxCtx.userId,
+        tripId: trip_id,
+        expense: {
+          title: params.title,
+          amount: params.amount,
+          currency: params.currency,
+          category: params.category,
+          incurred_on: params.incurred_on,
+          payer_id: params.payer_id,
+          notes: params.notes ?? null,
+          itinerary_item_id: params.itinerary_item_id ?? null,
+          split_type: params.split_type,
+          fx_rate: fx.fx_rate,
+          fx_base: fx.fx_base,
         },
-        { name: "expense_insert", context: { trip_id, currency: params.currency, category: params.category, split_type: params.split_type }, userId: user?.id },
-      );
-
-      const splitRows = splits.map((s) => ({
-        expense_id: insertedExpense.id,
-        user_id: s.user_id,
-        share_amount: s.share_amount,
-      }));
-
-      let insertedSplits: SplitRow[];
-      try {
-        insertedSplits = await withAuthRetry<SplitRow[]>(
-          async () => {
-            const { data, error } = await supabase
-              .from("expense_splits")
-              .insert(splitRows)
-              .select("*");
-            if (error) throw error;
-            return (data ?? []) as SplitRow[];
-          },
-          { name: "expense_splits_insert", context: { trip_id, expense_id: insertedExpense.id, split_count: splitRows.length }, userId: user?.id },
-        );
-      } catch (sErr) {
-        // Compensating delete: supabase-js can't atomically wrap the two
-        // inserts, and an expense without splits is invalid balance state.
-        try {
-          await supabase.from("expenses").delete().eq("id", insertedExpense.id);
-        } catch {}
-        throw sErr;
-      }
-
-      // Save line items + claims if using "Split by item" mode
-      if (lineItems && lineItems.length > 0) {
-        await withAuthRetry(
-          () => saveLineItems(insertedExpense.id, lineItems, itemAssignments, quantityAssignments),
-          { name: "expense_line_items_save", context: { trip_id, expense_id: insertedExpense.id, item_count: lineItems.length }, userId: user?.id },
-        );
-      }
-
-      return {
-        expense: insertedExpense,
-        splits: insertedSplits,
-      };
+        splits: params.splits.map((s) => ({ user_id: s.user_id, share_amount: s.share_amount })),
+        lineItems: params.lineItems,
+        itemAssignments: params.itemAssignments,
+        quantityAssignments: params.quantityAssignments,
+        receiptFile: params.receipt_file ?? null,
+      });
     },
     onSuccess: (result, params) => {
-      const targetTripId = params.trip_id;
-      trackEvent("expense_created", { trip_id: targetTripId, currency: params.currency, category: params.category }, user?.id);
-      // setQueryData required: invalidate-only doesn't update the UI in
-      // time when paired with placeholderData: keepPreviousData. See
-      // CLAUDE.md "Resolved Bugs" note 11.
-      qc.setQueryData<ExpenseRow[]>(["expenses", targetTripId], (old) =>
-        old ? [result.expense, ...old] : [result.expense]
+      trackEvent(
+        "expense_created",
+        { trip_id: params.trip_id, currency: params.currency, category: params.category, queued: result.queued },
+        user?.id,
       );
-      qc.setQueryData<SplitRow[]>(["expense-splits", targetTripId], (old) =>
-        old ? [...old, ...result.splits] : result.splits
-      );
-      qc.invalidateQueries({ queryKey: ["expenses", targetTripId] });
-      qc.invalidateQueries({ queryKey: ["expense-splits", targetTripId] });
-      qc.invalidateQueries({ queryKey: ["expenses-summary", targetTripId] });
-      qc.invalidateQueries({ queryKey: ["global-expenses"] });
-      toast.success("Expense added");
+      // The outbox already put the synced row into the list caches.
+      if (result.queued) {
+        toast.success("Saved on your phone", { description: "It syncs automatically when the signal is back." });
+      } else {
+        toast.success(params.category === "settlement" ? "Payment recorded" : "Expense added");
+      }
     },
     onError: (e) => showErrorToast(e, "Failed to add expense"),
   });
@@ -602,6 +580,38 @@ export function useExpenses(tripId: string) {
     onError: (e) => showErrorToast(e, "Failed to delete expense"),
   });
 
+  // Expenses saved on this phone that haven't reached the server yet. They
+  // are merged into the lists so they show and count in balances straight
+  // away; `syncStates` marks them. Once the server row is in the cache the
+  // pending copy is hidden, so there is never a double.
+  const outbox = useOutboxSnapshot();
+  const serverExpenses = expensesQuery.data;
+  const serverSplits = splitsQuery.data;
+  const merged = useMemo(() => {
+    const serverIds = new Set((serverExpenses ?? []).map((e) => e.id));
+    const pending = outbox.items.filter(
+      (i) => i.userId === user?.id && i.tripId === tripId && !serverIds.has(i.id),
+    );
+    const syncStates: Record<string, OutboxSyncState> = {};
+    for (const i of pending) {
+      syncStates[i.id] = i.status === "failed" ? "failed" : outbox.syncing.has(i.id) ? "syncing" : "pending";
+    }
+    const failedErrors: Record<string, string> = {};
+    for (const i of pending) if (i.status === "failed" && i.lastError) failedErrors[i.id] = i.lastError;
+    return {
+      expenses: pending.length
+        ? [...pending.map(outboxItemToRow), ...(serverExpenses ?? [])]
+        : (serverExpenses ?? []),
+      splits: pending.length
+        ? [...(serverSplits ?? []), ...pending.flatMap(outboxItemToSplits)]
+        : (serverSplits ?? []),
+      syncStates,
+      failedErrors,
+      pendingCount: pending.length,
+      failedCount: pending.filter((i) => i.status === "failed").length,
+    };
+  }, [outbox, serverExpenses, serverSplits, user?.id, tripId]);
+
   // Manual refresh function
   const refreshRates = async () => {
     setRefreshingRates(true);
@@ -621,8 +631,14 @@ export function useExpenses(tripId: string) {
   };
 
   return {
-    expenses: expensesQuery.data || [],
-    splits: splitsQuery.data || [],
+    expenses: merged.expenses,
+    splits: merged.splits,
+    /** Sync state of expenses that are only on this phone, by expense id. */
+    syncStates: merged.syncStates,
+    /** Server's reason for expenses that failed to sync, by expense id. */
+    syncErrors: merged.failedErrors,
+    pendingCount: merged.pendingCount,
+    failedCount: merged.failedCount,
     members: membersQuery.data || [],
     settlementCurrency,
     rates,

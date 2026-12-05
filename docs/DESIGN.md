@@ -65,6 +65,11 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
 - **Summary box:** a short sentence that says what happens, e.g. "Sam owes you 420 AED". Use it instead of warning banners.
 - **Icons:** Lucide only, at `h-3.5 w-3.5` inline, `h-4 w-4` in buttons, and `h-5 w-5` for row leading icons.
 - **Loading:** skeletons, not spinners. Lists that refetch use `placeholderData: keepPreviousData` (see CLAUDE.md).
+- **Offline and pending sync:**
+  - A row that only exists on the phone starts its subtitle with `CloudOff` + "Waiting to sync ·" (`text-foreground/70`). While sending: `RefreshCw` (`motion-safe:animate-spin`) + "Syncing ·". Refused: `CircleAlert` + "Couldn't sync ·" in `text-amber-600`.
+  - Totals that include pending items say so in one line next to the number ("Includes 2 expenses not synced yet").
+  - Screen-level status goes in one neutral card at the top (`rounded-xl border-border bg-card`, muted icon), not an amber banner. Offline: "You're offline. New expenses save on your phone and sync when you're back."
+  - Forms that still work offline say so above the CTA ("No signal. It saves on your phone and syncs later.") instead of disabling the button.
 - **Toasts:** use `sonner`. Keep them short and past tense on success ("Payment details saved"). On error, say what failed and what to do ("Couldn't save. Please try again.").
 
 ## Motion

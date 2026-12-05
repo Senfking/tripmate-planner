@@ -149,6 +149,12 @@ async function openApp(opts = {}) {
     if (method === "POST") {
       const body = JSON.parse(req.postData() || "null");
       const rows = (Array.isArray(body) ? body : [body]).map((r) => ({ id: r.id ?? `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, created_at: new Date().toISOString(), ...r }));
+      // Like Postgres: a plain insert with an id that exists fails with 23505.
+      // Upserts (Prefer: resolution=merge-duplicates) merge instead.
+      const upsert = /resolution=merge-duplicates/.test(req.headers()["prefer"] || "");
+      if (!upsert && table !== "payment_methods" && Array.isArray(data) && rows.some((r) => data.some((d) => d.id === r.id))) {
+        return route.fulfill({ status: 409, json: { code: "23505", message: `duplicate key value violates unique constraint "${table}_pkey"`, details: null, hint: null } });
+      }
       if (Array.isArray(data)) {
         for (const r of rows) {
           const key = table === "payment_methods" ? "user_id" : "id";

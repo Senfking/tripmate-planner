@@ -27,7 +27,7 @@ Most people use it from the iPhone home screen. Design and test for 375px wide s
 
 | Step | What the user does | Key code |
 | --- | --- | --- |
-| Add expense | Opens the add-expense form or quick add, then sets amount, currency, who paid and who it was for | `src/components/expenses/ExpenseFormModal.tsx`, `QuickAddExpense.tsx`, `src/hooks/useExpenses.ts` |
+| Add expense | Opens the add-expense form or quick add, then sets amount, currency, who paid and who it was for. Works with no signal: the expense waits on the phone and syncs later | `src/components/expenses/ExpenseFormModal.tsx`, `QuickAddExpense.tsx`, `src/hooks/useExpenses.ts`, `src/lib/expenseOutbox.ts` |
 | Scan receipt | Takes a photo. The `scan-receipt` edge function extracts the merchant, total and line items | `ReceiptScanPanel.tsx`, `src/lib/expenseLineItems.ts`, `supabase/functions/scan-receipt` |
 | Split | Picks a split mode: equal (the default, also after a scan), custom amounts, percent, or by item (offered after a scan, never forced) | `ExpenseFormModal.tsx`, `ItemSplitPanel.tsx`, `LineItemClaimList.tsx` |
 | Currencies | Nothing to do: each expense keeps the exchange rate from when it was entered (`fx_rate`, `fx_base`, `settle_rate`, `settle_currency`), and the trip has one settlement currency | `refresh-exchange-rates` function, `exchange_rate_cache` (only EUR, USD and GBP bases; see CLAUDE.md) |
@@ -57,6 +57,14 @@ Other parts of the app still need to keep working but aren't a focus:
 - An expense for a single person reads "X owes Y …". A "Paying back?" link turns it into a repayment.
 - The default split is **Equal**, including after a receipt scan.
 
+**Offline**
+- Every new expense goes through the outbox (`src/lib/expenseOutbox.ts`), with or without signal. The id is generated on the phone, so a retry can never create a duplicate.
+- An expense added offline shows straight away as "Waiting to sync" and counts in balances. The balance card says how many aren't synced yet.
+- It syncs when the connection returns, when the app comes back to the foreground, when the app is next opened, and on a timer while anything is waiting (every 30 seconds, backing off to 5 minutes on bad signal).
+- **Receipt photos offline:** the photo is kept but not read (reading needs the server). The user types the amount; the photo uploads with the expense. Once back online, "Read it" scans the kept photo.
+- If the server refuses an expense (for example, the user was removed from the trip), it stays on the phone marked "Couldn't sync" with "Try again" and Delete. It is never dropped silently.
+- An unsynced expense can be deleted but not edited. Editing, deleting synced expenses and settling still need a connection.
+
 **Numbers and money**
 - Amounts use the UI font (IBM Plex Sans) with `tabular-nums`, not a monospace font.
 - Amount inputs show thousands separators.
@@ -67,22 +75,19 @@ Other parts of the app still need to keep working but aren't a focus:
 
 ## Build queue (approved 2026-12-05, in this order)
 
-1. **Add expenses with no signal.**
-   - Today: offline, `ExpensesTab` shows "You're offline — showing last synced data". Adding an expense needs a connection, because mutations aren't queued.
-   - Goal: an expense added offline appears in the list straight away, marked as waiting to sync. It is stored on the device and sent automatically when the connection returns or the app is next opened.
-   - Retries must never create duplicates. Use a client-generated id or another idempotency key.
-   - Decide explicitly how receipt photos behave offline: either queue them or skip the scan and allow a manual amount.
-   - While items are pending, balances say so.
-   - Test it in the UI harness with `context.setOffline(true)`.
-2. **Trip wrap-up card.**
+1. **Trip wrap-up card.**
    - Shown when a trip ends, or on demand.
    - Content: total spent, what each person spent, who still owes whom, and the top categories.
    - Rendered as a shareable image (Web Share API with a file, falling back to a download) with a junto.pro link.
    - Purpose: get Junto shared into group chats.
-3. **"Remind [name]" via WhatsApp.**
+2. **"Remind [name]" via WhatsApp.**
    - From Settle up, the person who is owed taps "Remind" and WhatsApp opens (wa.me or the share sheet).
    - The message is friendly and pre-written: the amount, the trip, and a link that opens the pay screen for that debt.
    - One tap. No automated reminders.
+
+## Shipped
+
+- **Add expenses with no signal** (Dec 2026). New expenses save on the phone first and sync automatically; client-generated ids make retries safe. Receipt photos are kept and uploaded later, without the scan. Pending expenses show "Waiting to sync" and the balance card says they're included. See "Offline" under decisions.
 
 ## Open questions
 

@@ -12,7 +12,7 @@ import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
+import { CalendarIcon, WifiOff, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
@@ -23,6 +23,8 @@ import { normalizeScannedLineItems, sumLineItemTotals } from "@/lib/expenseLineI
 import { toast } from "sonner";
 import { ItemSplitPanel, computeItemSplits, type LineItem } from "./ItemSplitPanel";
 import { ReceiptScanPanel, type ScanState } from "./ReceiptScanPanel";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { isTransientError } from "@/lib/expenseOutbox";
 
 const CATEGORIES = [
   { value: "food", label: "Food", icon: Utensils },
@@ -98,7 +100,8 @@ interface Props {
     payer_id: string;
     notes?: string;
     itinerary_item_id?: string | null;
-    receipt_image_path?: string | null;
+    /** New expenses only: the receipt photo, uploaded with the expense (later, if offline). */
+    receipt_file?: File | null;
     split_type: "equal" | "custom" | "byItem";
     splits: { user_id: string; share_amount: number }[];
     lineItems?: { name: string; quantity: number; unit_price: number | null; total_price: number; is_shared?: boolean }[];
@@ -161,6 +164,10 @@ export function ExpenseFormModal({
   const [scanSummary, setScanSummary] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
+  // Photo kept without being read: no signal for the scan. It is saved with
+  // the expense and uploads when the connection is back.
+  const [receiptUnread, setReceiptUnread] = useState(false);
+  const isOnline = useOnlineStatus();
   // Bumped after a successful scan; keys the "just filled" glow on fields.
   const [filledPulse, setFilledPulse] = useState(0);
   const countUpRef = useRef<number | null>(null);
@@ -235,6 +242,7 @@ export function ExpenseFormModal({
     setReceiptPreview(null);
     setScanSummary(null);
     setScanError(null);
+    setReceiptUnread(false);
     setShowMore(false);
   }, [defaultSelectedMemberIds, getPreferredPayerId, settlementCurrency]);
 
@@ -524,6 +532,7 @@ export function ExpenseFormModal({
 
   const clearReceipt = () => {
     setScanError(null);
+    setReceiptUnread(false);
     setReceiptFile(null);
     setReceiptPreview(null);
     setScanSummary(null);
@@ -556,10 +565,19 @@ export function ExpenseFormModal({
     setScanning(true);
     setScanSummary(null);
     setScanError(null);
+    setReceiptUnread(false);
     try {
       const prepared = await prepareReceipt(picked);
       setReceiptFile(prepared.file);
       setReceiptPreview(prepared.previewUrl);
+
+      // No signal: reading the receipt needs the server. Keep the photo, let
+      // the user type the amount, and upload the photo with the expense later.
+      if (!navigator.onLine) {
+        setReceiptUnread(true);
+        trackEvent("ai_receipt_scan", { success: false, code: "offline" });
+        return;
+      }
 
       const { data, error } = await supabase.functions.invoke("scan-receipt", {
         body: {
@@ -569,6 +587,13 @@ export function ExpenseFormModal({
           default_currency: settlementCurrency,
         },
       });
+
+      if (error && isTransientError(error)) {
+        // Signal dropped mid-scan: same as offline, keep the photo.
+        setReceiptUnread(true);
+        trackEvent("ai_receipt_scan", { success: false, code: "network" });
+        return;
+      }
 
       if (error || data?.error) {
         let code: string | undefined = data?.code;
@@ -639,24 +664,6 @@ export function ExpenseFormModal({
     setSubmitting(true);
 
     try {
-      // Upload receipt image if we have one
-      let receiptPath: string | null = null;
-      if (receiptFile && !isEditing) {
-        try {
-          const ext = receiptFile.name.split(".").pop() || "jpg";
-          const fileName = `${crypto.randomUUID()}.${ext}`;
-          const storagePath = `${tripId}/${fileName}`;
-          const { error: upErr } = await supabase.storage
-            .from("receipt-images")
-            .upload(storagePath, receiptFile, { contentType: receiptFile.type });
-          if (!upErr) {
-            receiptPath = storagePath;
-          }
-        } catch {
-          // Non-blocking - expense still saves without receipt
-        }
-      }
-
       // 'percent' is a UI-only mode; the db column only stores
       // equal/custom/byItem, so percent persists as 'custom'.
       const persistedSplitType: "equal" | "custom" | "byItem" =
@@ -672,7 +679,7 @@ export function ExpenseFormModal({
         payer_id: payerId,
         notes: notes.trim() || undefined,
         itinerary_item_id: itineraryItemId === "none" ? null : itineraryItemId,
-        receipt_image_path: receiptPath,
+        receipt_file: isEditing ? undefined : receiptFile,
         split_type: persistedSplitType,
         splits: computedSplits,
         lineItems: splitMode === "byItem" && scannedLineItems.length > 0 ? scannedLineItems : undefined,
@@ -766,10 +773,11 @@ export function ExpenseFormModal({
       {/* Receipt scan */}
       {!isEditing && (
         <ReceiptScanPanel
-          state={(scanning ? "scanning" : receiptFile && scanSummary ? "done" : scanError ? "error" : "idle") as ScanState}
+          state={(scanning ? "scanning" : receiptFile && receiptUnread ? "unread" : receiptFile && scanSummary ? "done" : scanError ? "error" : "idle") as ScanState}
           previewUrl={receiptPreview}
           summary={scanSummary}
           errorMessage={scanError}
+          onReadNow={isOnline && receiptFile ? () => void processReceiptFile(receiptFile) : undefined}
           onCamera={() => fileInputRef.current?.click()}
           onUpload={() => galleryInputRef.current?.click()}
           onRemove={clearReceipt}
@@ -1183,6 +1191,12 @@ export function ExpenseFormModal({
 
   const formFooter = (
     <div className="border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      {!isOnline && !isEditing && (
+        <p className="mb-2 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          No signal. It saves on your phone and syncs later.
+        </p>
+      )}
       <Button
         onClick={handleSubmit}
         disabled={!canSubmit || submitting}

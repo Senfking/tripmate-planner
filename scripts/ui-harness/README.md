@@ -33,6 +33,17 @@ const { openApp, TRIP } = require("./scripts/ui-harness/harness.cjs");
 })();
 ```
 
+## Offline expense flow
+
+`offline-expense.cjs` checks adding an expense with no signal end to end: it goes offline, adds an expense with a receipt photo, checks it waits on the phone, reconnects, checks it synced exactly once with its photo, then simulates a save whose reply is lost and checks the retry doesn't duplicate it. It prints PASS/FAIL per check and exits non-zero on a failure.
+
+```bash
+node scripts/ui-harness/offline-expense.cjs ui-shots
+DEVICE="iPhone SE" node scripts/ui-harness/offline-expense.cjs ui-shots
+```
+
+Like Postgres, the harness answers a plain insert of an existing `id` with 409 / `23505`.
+
 ## Options
 
 `openApp` takes these options:
