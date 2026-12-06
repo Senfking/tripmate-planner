@@ -146,20 +146,24 @@ export function useExpenses(tripId: string) {
     queryFn: () =>
       withAuthRetry(
         async () => {
-          // Read expense IDs from query cache to avoid stale closure
-          const cachedExpenses = qc.getQueryData<ExpenseRow[]>(["expenses", tripId]);
-          const expenseIds = (cachedExpenses ?? expensesQuery.data)?.map((e) => e.id) || [];
-          if (expenseIds.length === 0) return [] as SplitRow[];
+          if (!tripIdGuard(tripId, "expense_splits_select", user?.id)) return [] as SplitRow[];
+          // Select by trip, not by the expense ids already in the cache. A new
+          // expense and its splits arrive as separate realtime events; reading
+          // ids from the cache raced the expenses refetch and dropped the new
+          // expense's splits ("not involved", empty "Per person").
           const { data, error } = await supabase
             .from("expense_splits")
-            .select("*")
-            .in("expense_id", expenseIds);
+            .select("id, expense_id, user_id, share_amount, expenses!inner(trip_id)")
+            .eq("expenses.trip_id", tripId);
           if (error) throw error;
-          return data as SplitRow[];
+          return (data ?? []).map(({ id, expense_id, user_id, share_amount }) => ({
+            id, expense_id, user_id, share_amount: Number(share_amount),
+          })) as SplitRow[];
         },
         { name: "expense_splits_select", context: { trip_id: tripId }, userId: user?.id },
       ),
-    enabled: !!expensesQuery.data,
+    enabled: isValidTripId(tripId) && !!user,
+    placeholderData: keepPreviousData,
   });
 
   // Fetch trip members with profiles
@@ -525,6 +529,15 @@ export function useExpenses(tripId: string) {
           ...(fxPatch ? { fx_rate: fxPatch.fx_rate, fx_base: fxPatch.fx_base } : {}),
           updated_at: new Date().toISOString(),
         } : e)
+      );
+      // Show the new shares right away; the refetch below confirms them.
+      qc.setQueryData<SplitRow[]>(["expense-splits", tripId], (old) =>
+        old
+          ? [
+              ...old.filter((s) => s.expense_id !== id),
+              ...splits.map((s, i) => ({ id: `${id}:${i}`, expense_id: id, user_id: s.user_id, share_amount: s.share_amount })),
+            ]
+          : old,
       );
       // If we left byItem mode, drop the cached line-item + claim queries
       // for this expense so the next read sees the cleaned-up state.

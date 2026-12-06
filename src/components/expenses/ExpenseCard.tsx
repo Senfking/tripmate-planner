@@ -46,7 +46,7 @@ interface Props {
 export function ExpenseCard({
   expense, splits, members, myRole, tripId, settlementCurrency,
   baseCurrency, rates, itineraryItems, cachedCurrencyCodes = [], isNew, onDelete,
-  syncState, syncError, onRetrySync,
+  syncState, syncError, onRetrySync, onEdit,
 }: Props) {
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
@@ -142,6 +142,7 @@ export function ExpenseCard({
           claims={claims}
           toggleClaim={toggleClaim}
           setClaimQuantity={setClaimQuantity}
+          onEdit={onEdit}
         />
       )}
     </div>
@@ -173,10 +174,11 @@ function ExpandedDetail({
   expense, splits, members, tripId, settlementCurrency, baseCurrency, rates,
   cachedCurrencyCodes, canModify, hasReceipt, handleViewReceipt, onDelete,
   hasLineItems, lineItems, claims, toggleClaim, setClaimQuantity,
-  syncState, syncError, onRetrySync,
+  syncState, syncError, onRetrySync, onEdit,
 }: {
   expense: ExpenseRow;
   splits: SplitRow[];
+  onEdit?: (expense: ExpenseRow) => void;
   members: MemberProfile[];
   tripId: string;
   settlementCurrency: string;
@@ -284,7 +286,13 @@ function ExpandedDetail({
             size="sm"
             variant="ghost"
             className="h-7 text-xs gap-1 px-2 text-primary hover:text-primary"
-            onClick={() => setEditMode((v) => !v)}
+            onClick={() => {
+              // Line-item expenses are edited in place (claims live on the
+              // card). Everything else opens the full form, which can change
+              // who is in the split.
+              if (!hasLineItems && onEdit) onEdit(expense);
+              else setEditMode((v) => !v);
+            }}
           >
             {editMode ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
             {editMode ? "Done" : "Edit"}

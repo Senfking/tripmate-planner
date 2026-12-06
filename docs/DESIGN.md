@@ -63,6 +63,7 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Single choice uses `role="radio"`. An active chip has a teal fill or ring, and an inactive one is outline.
   - Person chips are `h-10` with an `h-7` avatar, and the name sits in a `leading-none` span so it centres vertically.
 - **Segmented control:** a full-width row with `role="tablist"`. Buttons use `flex-auto whitespace-nowrap` so it never overflows at 320–375px.
+- **Editing an expense:** "Edit" opens the same form used to add it, pre-filled, including who is in the split ("Everyone" / "Only me" / "Only Sam" chips) and the split mode. Opening it never saves anything. Only receipt expenses with line items are edited in place on the card, because their claims live there. The card's split label reads "Only Sam", "Equal" or "Custom amounts".
 - **Summary box:** a short sentence that says what happens, e.g. "Sam owes you 420 AED". Use it instead of warning banners.
 - **Icons:** Lucide only, at `h-3.5 w-3.5` inline and `h-4 w-4` in buttons. A row's leading icon is an icon tile.
 - **Icon tiles** (`IconTile` in `src/components/ui/IconTile.tsx`): a Lucide icon on a soft, tinted rounded square (`rounded-xl`, 50-tint fill, faint inset ring, 600 icon). Never a grey outlined circle.

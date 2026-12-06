@@ -29,7 +29,7 @@ Most people use it from the iPhone home screen. Design and test for 375px wide s
 | --- | --- | --- |
 | Add expense | Opens the add-expense form or quick add, then sets amount, currency, who paid and who it was for. Works with no signal: the expense waits on the phone and syncs later | `src/components/expenses/ExpenseFormModal.tsx`, `QuickAddExpense.tsx`, `src/hooks/useExpenses.ts`, `src/lib/expenseOutbox.ts` |
 | Scan receipt | Takes a photo. The `scan-receipt` edge function extracts the merchant, total and line items | `ReceiptScanPanel.tsx`, `src/lib/expenseLineItems.ts`, `supabase/functions/scan-receipt` |
-| Split | Picks a split mode: equal (the default, also after a scan), custom amounts, percent, or by item (offered after a scan, never forced) | `ExpenseFormModal.tsx`, `ItemSplitPanel.tsx`, `LineItemClaimList.tsx` |
+| Split | Picks who it was for ("Everyone", "Only me", "Only Sam" or any mix) and a split mode: equal (the default, also after a scan), shares, percent, custom amounts, or by item (offered after a scan, never forced). "Edit" on an expense opens the same form, so all of this can be changed later. Receipt expenses with items are still edited in place on the card | `ExpenseFormModal.tsx`, `ItemSplitPanel.tsx`, `LineItemClaimList.tsx` |
 | Currencies | Nothing to do: each expense keeps the exchange rate from when it was entered (`fx_rate`, `fx_base`, `settle_rate`, `settle_currency`), and the trip has one settlement currency | `refresh-exchange-rates` function, `exchange_rate_cache` (only EUR, USD and GBP bases; see CLAUDE.md) |
 | Balances | Checks who is up and who is down. The audit sheet explains each number | `BalancesSummary.tsx`, `BalanceAuditSheet.tsx`, `src/lib/settlementCalc.ts` |
 | Settle up | Sees the minimum set of transfers and records payments | `SettleUpSection.tsx`, `SettleConfirmDrawer.tsx` |
@@ -89,6 +89,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 - **Add expenses with no signal** (Dec 2026). New expenses save on the phone first and sync automatically; client-generated ids make retries safe. Receipt photos are kept and uploaded later, without the scan. Pending expenses show "Waiting to sync" and the balance card says they're included. See "Offline" under decisions. The trip home's money card counts unsynced expenses too.
 - **Polish: iPhone status bar and icon tiles** (Dec 2026). The app uses iOS's normal status bar, coloured to match each screen, which removes the iOS 26 blur under the clock. Row icons are colour-tinted tiles, one colour per kind of thing, shared by Expenses, Bookings and the trip home. Bookings has one "Add booking" button that opens a sheet (upload, photo, type it in, keep private). Conventions in `docs/DESIGN.md`.
+
+- **Split fixes: "Only Sam" and editing the split** (Dec 2026). An expense paid by one person and owed in full by another now shows "you owe" for them, not "not involved" (a new expense's split could be missed until a reload). Opening Edit no longer re-splits an expense equally across everyone, and Edit opens the full form, so who's in the split, shares and exact amounts can all be changed. The card shows "Only Sam", "Equal" or "Custom amounts". Regression check: `scripts/ui-harness/split-edit.cjs`.
 
 ## Open questions
 

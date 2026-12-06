@@ -39,7 +39,9 @@ const TABLE_QUERY_KEYS: Record<string, (tripId: string) => string[][]> = {
   vibe_responses: (t) => [["my-vibe-responses-count", t], ["vibe-responses", t], ["vibe-aggregates", t]],
   comments: () => [["item-comments"]],
   attachments: (t) => [["attachments", t], ["attachments-summary", t]],
-  expenses: (t) => [["expenses", t], ["expenses-summary", t]],
+  // Splits too: their insert event may not reach this client (expense_splits
+  // has no trip_id to filter on), so refresh them with the expense.
+  expenses: (t) => [["expenses", t], ["expense-splits", t], ["expenses-summary", t]],
   expense_splits: (t) => [["expense-splits", t], ["expenses-summary", t]],
   trip_route_stops: (t) => [["route-stops", t], ["trip-route-stops", t]],
   trip_members: (t) => [["trip-members-count", t], ["members", t]],
