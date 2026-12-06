@@ -45,7 +45,10 @@ import {
   Bell,
   Globe,
   Gift,
+  MessageSquare,
+  X,
 } from "lucide-react";
+import { requestOpenFeedback } from "@/lib/feedbackEvents";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { toast } from "sonner";
 import { showErrorToast } from "@/lib/supabaseErrors";
@@ -147,7 +150,7 @@ function SettingRow({ icon: Icon, label, onClick }: { icon: any; label: string; 
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-accent/50"
+      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-accent/50 active:bg-muted"
     >
       <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
       <span className="flex-1 text-foreground">{label}</span>
@@ -861,7 +864,7 @@ const More = () => {
           <div className="h-8 w-px bg-border" />
           <div className="text-center">
             <p className="text-lg font-bold text-foreground">{companionCount}</p>
-            <p className="text-xs text-muted-foreground">👥 Travelled with</p>
+            <p className="text-xs text-muted-foreground">Travelled with</p>
           </div>
         </CardContent>
       </Card>
@@ -958,8 +961,8 @@ const More = () => {
               <Button size="sm" onClick={handleSaveName} disabled={savingName}>
                 Save
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditingName(false)}>
-                ✕
+              <Button size="sm" variant="ghost" onClick={() => setEditingName(false)} aria-label="Cancel">
+                <X className="h-4 w-4" />
               </Button>
             </div>
           ) : (
@@ -1157,6 +1160,13 @@ const More = () => {
               See all trips →
             </Link>
           )}
+        </CardContent>
+      </Card>
+
+      {/* ── Feedback (the floating tab is desktop-only) ── */}
+      <Card>
+        <CardContent className="p-0">
+          <SettingRow icon={MessageSquare} label="Send feedback" onClick={() => requestOpenFeedback()} />
         </CardContent>
       </Card>
 

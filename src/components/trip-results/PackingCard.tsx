@@ -103,9 +103,7 @@ export function PackingCard({ items, open, onToggle, className }: Props) {
           className="group/header w-full flex items-center gap-3.5 p-4 text-left hover:bg-muted/30 transition-colors"
           aria-expanded={open}
         >
-          <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 text-primary flex items-center justify-center shrink-0 ring-1 ring-inset ring-primary/15">
-            <Backpack className="h-[18px] w-[18px]" strokeWidth={2} />
-          </div>
+          <Backpack className="h-6 w-6 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <p className="text-[15px] font-semibold text-foreground leading-tight tracking-tight">

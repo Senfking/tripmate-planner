@@ -1455,9 +1455,7 @@ export function TripResultsView({ tripId, planId, result, onClose, onRegenerate,
             className="w-[280px] p-4 rounded-2xl border border-border shadow-xl"
           >
             <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Users className="h-4 w-4" />
-              </div>
+              <Users className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
               <div className="min-w-0">
                 <p className="text-[13.5px] font-semibold text-foreground leading-tight">
                   Group chat is locked

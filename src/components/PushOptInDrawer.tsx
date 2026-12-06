@@ -49,9 +49,7 @@ export function usePushOptIn(onDismiss?: () => void) {
     () => (
       <ResponsiveModal open={open} onOpenChange={(v) => !v && dismiss()} title="">
         <div className="flex flex-col items-center text-center px-2 pb-2 space-y-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-            <Bell className="h-7 w-7 text-primary" />
-          </div>
+          <Bell className="h-9 w-9 text-primary" strokeWidth={1.5} aria-hidden />
           <div className="space-y-1">
             <p className="text-lg font-semibold text-foreground">
               Stay in sync with your group

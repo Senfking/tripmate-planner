@@ -205,7 +205,7 @@ function ExpandedDetail({
   const pending = !!syncState;
 
   return (
-    <div className="space-y-2" style={{ padding: "0 16px 12px" }}>
+    <div className="rx-reveal space-y-2" style={{ padding: "0 16px 12px" }}>
       {pending && (
         <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-[12px] leading-snug text-muted-foreground">
           {syncState === "failed"

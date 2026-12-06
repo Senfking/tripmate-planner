@@ -416,9 +416,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             <div className="h-full w-full bg-gradient-to-b from-transparent via-[#5EEAD4]/25 to-transparent" />
           </div>
           <div className="relative flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-              <Sparkles className="h-5 w-5 animate-pulse" />
-            </span>
+            <Sparkles className="h-6 w-6 shrink-0 animate-pulse" strokeWidth={1.75} aria-hidden />
             <div>
               <p className="text-[15px] font-semibold">Reading your booking…</p>
               <p className="text-[12px] text-white/75">Dates, times, references and who it's for</p>
@@ -614,9 +612,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             { icon: Lock, title: "Private when you need it", desc: "Keep sensitive docs visible only to you." },
           ].map(({ icon: Icon, title, desc }) => (
             <li key={title} className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0D9488]/10">
-                <Icon className="h-4 w-4 text-[#0D9488]" />
-              </div>
+              <Icon className="h-5 w-5 text-[#0D9488] shrink-0" strokeWidth={1.75} aria-hidden />
               <div className="min-w-0">
                 <p className="text-[13px] font-semibold text-foreground leading-tight">{title}</p>
                 <p className="mt-0.5 text-[12px] text-muted-foreground leading-snug">{desc}</p>

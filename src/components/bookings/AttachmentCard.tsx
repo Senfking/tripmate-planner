@@ -366,7 +366,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
 
         {/* Expanded */}
         {expanded && (
-          <div className="border-t px-4 pb-4 pt-3 space-y-3 animate-fade-in">
+          <div className="rx-reveal border-t px-4 pb-4 pt-3 space-y-3">
             {bannerSrc && (
               <div
                 className="relative h-[140px] overflow-hidden rounded-lg cursor-pointer group"

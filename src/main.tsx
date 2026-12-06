@@ -82,8 +82,20 @@ if ("serviceWorker" in navigator) {
         let lastSwCheck = Date.now();
         let updateReady = false;
         const hadController = !!navigator.serviceWorker.controller;
+        // Until the first tap or key press nothing can be lost, so an update
+        // that lands right after opening the app is applied straight away.
+        // After that it waits for the next return to the app.
+        let interacted = false;
+        const markInteracted = () => { interacted = true; };
+        window.addEventListener("pointerdown", markInteracted, { once: true, capture: true });
+        window.addEventListener("keydown", markInteracted, { once: true, capture: true });
         navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (hadController) updateReady = true;
+          if (!hadController) return;
+          if (!interacted) {
+            window.location.reload();
+            return;
+          }
+          updateReady = true;
         });
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState !== "visible") return;
