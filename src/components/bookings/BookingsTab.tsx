@@ -17,7 +17,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useRef } from "react";
 import { Camera, Loader2, Search, Plane, Hotel, Compass, Car, Shield, ShieldAlert, HeartPulse, CreditCard, File, Sparkles, Upload, Plus, Lock, ChevronDown, ChevronRight, SlidersHorizontal, PenLine } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { EntryRequirementsBlock, useUnhandledMandatoryCount } from "./EntryRequirementsBlock";
@@ -473,7 +473,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
             onClick={o.onClick}
             className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/60"
           >
-            <IconTile icon={o.icon} tone={o.tone} />
+            <RowIcon icon={o.icon} tone={o.tone} />
             <span className="min-w-0 flex-1">
               <span className="block text-[14.5px] font-medium text-foreground">{o.title}</span>
               <span className="block text-[12px] text-muted-foreground">{o.desc}</span>
@@ -483,7 +483,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
         ))}
       </div>
       <label className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-        <IconTile icon={Lock} tone={isPrivate ? "amber" : "slate"} size="sm" />
+        <RowIcon icon={Lock} tone={isPrivate ? "amber" : "slate"} size="sm" />
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-medium text-foreground">Only visible to me</span>
           <span className="block text-[12px] text-muted-foreground">For passports and other private documents</span>
@@ -674,7 +674,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
           onClick={scrollToVisa}
           className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.995]"
         >
-          <IconTile icon={ShieldAlert} tone="amber" />
+          <RowIcon icon={ShieldAlert} tone="amber" />
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-semibold text-foreground">
               {unhandledMandatoryCount === 1

@@ -24,7 +24,7 @@ Hard UI rules (destructive actions, edit actions, skeleton loading, empty states
 | You owe | `text-amber-600` | Money the user owes. Amber, not red: owing isn't an error, and red means destructive |
 | Warning | `amber-*` | Rare. Prefer a neutral info box with a clear sentence |
 | Destructive | `text-destructive` / red + `Trash2` | Delete, always behind a confirmation |
-| Category hues | sky, violet, orange, pink, indigo, emerald, amber, rose, slate | Only in icon tiles and the spending bar. One hue per kind of thing (see Icon tiles) |
+| Category hues | sky, violet, orange, pink, indigo, emerald, amber, rose, slate | Only in row icons and the spending bar. One hue per kind of thing (see Row icons) |
 
 Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens (`bg-card`, `text-foreground`, `border-border`) rather than raw greys, so they keep working in dark mode.
 
@@ -65,21 +65,26 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
 - **Segmented control:** a full-width row with `role="tablist"`. Buttons use `flex-auto whitespace-nowrap` so it never overflows at 320–375px.
 - **Editing an expense:** "Edit" opens the same form used to add it, pre-filled, including who is in the split ("Everyone" / "Only me" / "Only Sam" chips) and the split mode. Opening it never saves anything. Only receipt expenses with line items are edited in place on the card, because their claims live there. The card's split label reads "Only Sam", "Equal" or "Custom amounts".
 - **Summary box:** a short sentence that says what happens, e.g. "Sam owes you 420 AED". Use it instead of warning banners.
-- **Icons:** Lucide only, at `h-3.5 w-3.5` inline and `h-4 w-4` in buttons. A row's leading icon is an icon tile.
-- **Icon tiles** (`IconTile` in `src/components/ui/IconTile.tsx`): a Lucide icon on a soft, tinted rounded square (`rounded-xl`, 50-tint fill, faint inset ring, 600 icon). Never a grey outlined circle.
-  - Sizes: `md` (40px) for card and list rows, `sm` (32px) for compact rows, `lg` (44px) for heroes.
+- **Icons:** Lucide only, at `h-3.5 w-3.5` inline and `h-4 w-4` in buttons. A row's leading icon is a row icon.
+- **Row icons** (`RowIcon` in `src/components/ui/RowIcon.tsx`): the bare Lucide icon in its kind's colour (500/600 shade, stroke 1.75). No tile, ring, circle or background behind it. The founder has rejected boxed icons twice.
+  - Sizes: `md` (22px in a 28px slot) for card and list rows, `sm` (18px) for compact rows, `lg` (24px). The fixed slot keeps row text aligned.
   - The hue says what kind of thing it is, the same everywhere: flights and transport **sky**, stays **violet**, food **orange**, activities **pink**, shopping **indigo**, visa and entry **emerald**, insurance **rose**, payments and to-dos **amber**, Junto actions (AI, uploads, getting paid) **teal**, anything else **slate**.
-  - Expense categories carry their `tone` and matching `color` in `src/lib/expenseCategories.ts`; booking types use `bookingTone()`. The spending bar uses the same colours as the tiles.
-  - A count badge sits on the tile's top-right corner (`ring-2 ring-card`).
+  - Expense categories carry their `tone` and matching `color` in `src/lib/expenseCategories.ts` ("Other" uses a receipt icon, not "…", which reads as a menu); booking types use `bookingTone()`. The spending bar uses the same colours.
+  - A count badge sits on the icon's top-right corner (`ring-2 ring-card`).
 - **Toolbars:** one primary button, then at most one grouped control (e.g. filter and search in one pill). More options go in a sheet behind the primary button, not in a row of small icons.
-- **iPhone status bar:** the app uses the normal status bar (`apple-mobile-web-app-status-bar-style` = `default`), so pages are laid out below the clock and `env(safe-area-inset-top)` is 0 in new home-screen installs. `src/lib/statusBar.ts` matches the bar to the top of each screen (body background + `theme-color`). Don't go back to `black-translucent`: on iOS 26 it adds a blur over the top of the page that CSS can't remove. Keep `env(safe-area-inset-top)` paddings, since older installs still draw under the clock.
+- **iPhone status bar (iOS 26):** iOS checks the top centre of the page, 4px down. If the topmost element there is pinned (fixed or sticky), opaque, at least ~90% wide and taller than 10px, it paints the bar in that colour with a clean edge; otherwise it blurs the top ~105pt of the page. `theme-color` is ignored.
+  - `StatusBarShield` in `AppLayout` is that element: a 12px fixed strip coloured like the top of the screen (white on trip sections, page grey elsewhere, teal while a `data-status-bar-hero` header is under it). Teal heroes start with a flat `#0f766e` band so bar and hero read as one.
+  - Nothing else may sit pinned across the top of the screen on phones, not even an empty, invisible container (an empty toast viewport there kept the blur on every screen). Toasts use `sonner` only.
+  - The app layout uses `overflow-x-clip`, not `overflow-x-hidden`, so sticky headers stick.
+  - `apple-mobile-web-app-status-bar-style` stays `default`. Home-screen installs keep the style they were added with, so keep `env(safe-area-inset-top)` paddings for older installs.
+  - Check with `node scripts/ui-harness/status-bar.cjs` after changing any header. Confirm on a real iPhone: simulators don't show the blur.
 - **Loading:** skeletons, not spinners. Lists that refetch use `placeholderData: keepPreviousData` (see CLAUDE.md).
 - **Offline and pending sync:**
   - A row that only exists on the phone starts its subtitle with `CloudOff` + "Waiting to sync ·" (`text-foreground/70`). While sending: `RefreshCw` (`motion-safe:animate-spin`) + "Syncing ·". Refused: `CircleAlert` + "Couldn't sync ·" in `text-amber-600`.
   - Totals that include pending items say so in one line next to the number ("Includes 2 expenses not synced yet").
   - Screen-level status goes in one neutral card at the top (`rounded-xl border-border bg-card`, muted icon), not an amber banner. Offline: "You can still add expenses. They save on your phone and sync when you're back online." The app-wide dark bar above already says "You're offline", so cards don't repeat it.
   - Forms that still work offline say so above the CTA ("No signal. It saves on your phone and syncs later.") instead of disabling the button.
-- **Toasts:** use `sonner`. Keep them short and past tense on success ("Payment details saved"). On error, say what failed and what to do ("Couldn't save. Please try again.").
+- **Toasts:** use `sonner` (the only toast system; the old Radix toaster was removed). Keep them short and past tense on success ("Payment details saved"). On error, say what failed and what to do ("Couldn't save. Please try again.").
 
 ## Motion
 

@@ -15,7 +15,7 @@ import { DashboardSkeleton } from "./DashboardSkeleton";
 import { calcNetBalances, convertAmount, fxSnapshotOf } from "@/lib/settlementCalc";
 import { fetchEurRates, crossCalculateRates } from "@/lib/fetchCrossRates";
 import { useOutboxSnapshot } from "@/hooks/useExpenseOutbox";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { SharedItemsSection } from "./SharedItemsSection";
 import { TravellersSection } from "./TravellersSection";
 import { TripBuilderFlow } from "@/components/trip-builder/TripBuilderFlow";
@@ -654,7 +654,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               ) : (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <IconTile icon={Sparkles} tone="teal" />
+                    <RowIcon icon={Sparkles} tone="teal" />
                     <div className="min-w-0">
                     <p className="text-foreground font-semibold text-[15px] leading-tight tracking-tight">
                       Plan this trip with AI
@@ -809,7 +809,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
               className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
             >
               <span className="relative shrink-0">
-                <IconTile icon={Vote} tone="indigo" />
+                <RowIcon icon={Vote} tone="indigo" />
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white ring-2 ring-card">
                   {pendingVoteCount}
                 </span>
@@ -830,7 +830,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
             onClick={() => navigate(`/app/trips/${tripId}/decisions`)}
             className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-left transition-transform active:scale-[0.99]"
           >
-            <IconTile icon={Vote} tone="indigo" size="sm" />
+            <RowIcon icon={Vote} tone="indigo" size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] font-medium text-foreground">Group decisions</span>
               <span className="block text-[12px] text-muted-foreground">
@@ -849,7 +849,7 @@ export function TripDashboard({ tripId, routeLocked, settlementCurrency, myRole,
             onClick={() => navigate(`/app/trips/${tripId}/itinerary`)}
             className="w-full bg-card rounded-2xl border border-border px-4 py-3 flex items-center gap-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
           >
-            <IconTile icon={CalendarDays} tone="teal" />
+            <RowIcon icon={CalendarDays} tone="teal" />
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-[15px] text-foreground">Itinerary</p>
               <p className="text-[13px] text-muted-foreground mt-0.5">

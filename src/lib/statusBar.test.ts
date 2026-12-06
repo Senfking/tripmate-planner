@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_PAGE, STATUS_BAR_TEAL, STATUS_BAR_WHITE } from "./statusBar";
+import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_PAGE, STATUS_BAR_WHITE } from "./statusBar";
 
 const TRIP = "c8dc3f2a-ebd1-4d57-941d-0e7db561f54f";
 
 describe("statusBarColorFor", () => {
-  it("is teal on screens with a teal header or a photo at the top", () => {
-    for (const p of ["/app/trips", "/app/expenses", "/app/decisions", `/app/trips/${TRIP}`, `/app/trips/${TRIP}/`, `/app/trips/${TRIP}/ai-plan/p1`]) {
-      expect(statusBarColorFor(p)).toBe(STATUS_BAR_TEAL);
+  it("is the page colour on tab pages, the trip home and the AI plan (teal only comes from a hero)", () => {
+    for (const p of ["/app/trips", "/app/expenses", "/app/decisions", "/app/more", `/app/trips/${TRIP}`, `/app/trips/${TRIP}/`, `/app/trips/${TRIP}/ai-plan/p1`]) {
+      expect(statusBarColorFor(p)).toBe(STATUS_BAR_PAGE);
     }
   });
 

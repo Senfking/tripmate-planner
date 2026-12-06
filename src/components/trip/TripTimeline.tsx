@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, format, isSameMonth, startOfDay } from "date-fns";
 import { ChevronRight, Hotel, Plane, Plus, Ticket, Car, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { IconTile, bookingTone } from "@/components/ui/IconTile";
+import { RowIcon, bookingTone } from "@/components/ui/RowIcon";
 import { bookingTitle, parseDate, splitPlace, str } from "@/components/bookings/BookingVisual";
 
 type Attachment = {
@@ -117,7 +117,7 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card p-4">
         <div className="flex items-start gap-3">
-          <IconTile icon={Plane} tone="sky" />
+          <RowIcon icon={Plane} tone="sky" />
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold text-foreground">Your trip timeline</p>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
@@ -156,9 +156,9 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
             <li key={item.id} className="rx-fade-up relative" style={{ animationDelay: `${120 + idx * 70}ms` }}>
               <button type="button" onClick={onOpenBookings} className="flex w-full gap-3 py-2.5 text-left">
                 {/* Rail */}
-                <span className="relative flex w-10 shrink-0 justify-center">
-                  <IconTile icon={k.icon} tone={bookingTone(item.kind)} className="relative z-10" />
-                  {!last && <span className="absolute left-1/2 top-[46px] -bottom-2 w-px -translate-x-1/2 bg-border" />}
+                <span className="relative flex w-7 shrink-0 justify-center pt-px">
+                  <RowIcon icon={k.icon} tone={bookingTone(item.kind)} className="relative z-10" />
+                  {!last && <span className="absolute left-1/2 top-[30px] -bottom-2 w-px -translate-x-1/2 bg-border" />}
                 </span>
                 {/* Body */}
                 <span className="min-w-0 flex-1">

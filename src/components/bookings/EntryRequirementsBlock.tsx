@@ -27,7 +27,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { format } from "date-fns";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 
 interface Props {
   tripId: string;
@@ -102,7 +102,7 @@ export function EntryRequirementsBlock({ tripId, onUploadForRequirement }: Props
         to={`/app/trips/${tripId}`}
         className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.995]"
       >
-        <IconTile icon={Globe} tone="emerald" />
+        <RowIcon icon={Globe} tone="emerald" />
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-semibold text-foreground">Add the destination country</span>
           <span className="block text-[12px] leading-snug text-muted-foreground">

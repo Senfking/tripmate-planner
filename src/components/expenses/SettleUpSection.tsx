@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { Settlement, formatCurrency } from "@/lib/settlementCalc";
 import { ArrowRight, CheckCircle2, ChevronRight, Wallet } from "lucide-react";
@@ -145,7 +145,7 @@ export function SettleUpSection({ settlements, currency, settlementProgress, tot
             onClick={() => setEditMethodsOpen(true)}
             className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
           >
-            <IconTile icon={Wallet} tone="teal" size="sm" />
+            <RowIcon icon={Wallet} tone="teal" size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold text-foreground">Get paid back faster</span>
               <span className="block text-[12px] text-muted-foreground">Add your Revolut, PayPal or IBAN so friends can pay in one tap.</span>

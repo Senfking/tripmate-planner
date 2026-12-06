@@ -1,18 +1,18 @@
-import { ArrowLeftRight, Car, Hotel, MoreHorizontal, ShoppingBag, Ticket, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Car, Hotel, Receipt, ShoppingBag, Ticket, Utensils, type LucideIcon } from "lucide-react";
 
-import type { IconTone } from "@/components/ui/IconTile";
+import type { IconTone } from "@/components/ui/RowIcon";
 
 export type ExpenseCategoryMeta = {
   value: string;
   label: string;
   icon: LucideIcon;
-  /** Tint of the row's icon tile (see IconTile). */
+  /** Colour of the row icon (see RowIcon). */
   tone: IconTone;
-  /** Same hue as the tile, for the spending bar and its legend. */
+  /** Same hue as the icon, for the spending bar and its legend. */
   color: string;
 };
 
-// One hue per category, shared by the row icon tile and the spending bar, so
+// One hue per category, shared by the row icon and the spending bar, so
 // "violet" always means a stay and "orange" always means food.
 export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [
   { value: "food", label: "Food & drink", icon: Utensils, tone: "orange", color: "#F97316" },
@@ -20,7 +20,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [
   { value: "transport", label: "Transport", icon: Car, tone: "sky", color: "#0EA5E9" },
   { value: "activities", label: "Activities", icon: Ticket, tone: "pink", color: "#EC4899" },
   { value: "shopping", label: "Shopping", icon: ShoppingBag, tone: "indigo", color: "#6366F1" },
-  { value: "other", label: "Other", icon: MoreHorizontal, tone: "slate", color: "#94A3B8" },
+  { value: "other", label: "Other", icon: Receipt, tone: "slate", color: "#94A3B8" },
   { value: "settlement", label: "Settlement", icon: ArrowLeftRight, tone: "teal", color: "#14B8A6" },
 ];
 

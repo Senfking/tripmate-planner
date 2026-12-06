@@ -1,29 +1,29 @@
-// The colour of the strip behind the iPhone clock and battery.
+// The colour behind the iPhone clock.
 //
-// index.html uses the normal ("default") status bar style: iOS draws an
-// opaque bar and lays the page out below it. iOS 26 takes the bar's colour
-// from the page (a pinned header at the top, else the body background), and
-// older versions read <meta name="theme-color">. We set both to match the top
-// of the current screen so the bar looks like part of the page.
+// index.html uses the normal ("default") status bar style, so iOS lays the
+// page out below the clock. iOS 26 then either blurs the top of the page or,
+// if a pinned, opaque, full-width box sits at the top edge, fills the bar with
+// that box's colour. AppLayout's StatusBarShield is that box: its colour comes
+// from statusBarColorFor(), and turns teal while a teal hero marked
+// `data-status-bar-hero` is under it. `theme-color` is set too, for older iOS
+// and Android, but iOS 26 ignores it.
 //
-// We used to draw under the bar ("black-translucent"). On iOS 26 that adds a
-// system blur over the top of the page that CSS cannot remove, which showed
-// as a teal fade on trip pages.
+// Don't go back to "black-translucent": iOS keeps the blur over the page there
+// as well, and home-screen installs keep whichever style they were added with.
 
-/** Teal hero headers (tab pages) and the trip cover photo. Readable with light or dark clock text. */
+/** Teal hero headers, while they are under the clock. */
 export const STATUS_BAR_TEAL = "#0f766e";
-/** Screens whose top is a white card header. */
+/** Trip sections, which start with a white sticky header. */
 export const STATUS_BAR_WHITE = "#ffffff";
-/** Screens that start on the page background. */
+/** Everything else: the page background. */
 export const STATUS_BAR_PAGE = "#f6f7f9";
 
+/** Colour for the top of a screen once any teal hero has scrolled away. */
 export function statusBarColorFor(pathname: string): string {
-  if (pathname === "/app/more") return STATUS_BAR_PAGE;
-  // Trip home and the AI plan view start on a photo: teal.
-  if (/^\/app\/trips\/[^/]+\/ai-plan\//.test(pathname)) return STATUS_BAR_TEAL;
-  // Trip sections (white header) and onboarding (white page).
+  if (/^\/app\/trips\/[^/]+\/ai-plan\//.test(pathname)) return STATUS_BAR_PAGE;
+  // Trip sections (white sticky header) and onboarding (white page).
   if (/^\/app\/trips\/[^/]+\/[^/]+/.test(pathname)) return STATUS_BAR_WHITE;
-  return STATUS_BAR_TEAL;
+  return STATUS_BAR_PAGE;
 }
 
 /** Point the status bar at `color`. Returns a function that restores the previous state. */

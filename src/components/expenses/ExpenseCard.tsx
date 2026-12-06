@@ -4,7 +4,7 @@ import { ExpenseRow, SplitRow, MemberProfile } from "@/hooks/useExpenses";
 import { useLineItemClaims } from "@/hooks/useLineItemClaims";
 import { convertAmount, formatCurrency, Rates, fxSnapshotOf } from "@/lib/settlementCalc";
 import { categoryMeta } from "@/lib/expenseCategories";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -90,7 +90,7 @@ export function ExpenseCard({
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[rgba(13,148,136,0.03)] active:bg-[rgba(13,148,136,0.05)]"
       >
-        <IconTile icon={cat.icon} tone={cat.tone} />
+        <RowIcon icon={cat.icon} tone={cat.tone} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14.5px] font-medium leading-snug text-foreground">{expense.title}</p>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">

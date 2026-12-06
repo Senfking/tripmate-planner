@@ -92,6 +92,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 - **Split fixes: "Only Sam" and editing the split** (Dec 2026). An expense paid by one person and owed in full by another now shows "you owe" for them, not "not involved" (a new expense's split could be missed until a reload). Opening Edit no longer re-splits an expense equally across everyone, and Edit opens the full form, so who's in the split, shares and exact amounts can all be changed. The card shows "Only Sam", "Equal" or "Custom amounts". Regression check: `scripts/ui-harness/split-edit.cjs`.
 
+- **Bare icons and a clean top of the screen** (Dec 2026). Row icons are the coloured icon alone, with no tile behind it. The iPhone status bar now matches the top of each screen with a clean edge instead of iOS 26's blur: white on trip sections (whose header now stays pinned), teal over the teal headers, light grey elsewhere. One toast style (sonner) everywhere.
+
 ## Open questions
 
 - **Payment details visibility.** Fine for friend groups. If trips start being shared with large or public groups, limit IBAN visibility to people you have actually split an expense with.
