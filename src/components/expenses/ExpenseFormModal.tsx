@@ -294,9 +294,22 @@ export function ExpenseFormModal({
     setQuantityAssignments(draft.quantityAssignments || {});
   }, [defaultSelectedMemberIds, getPreferredPayerId, members, normalizeScannedLineItems, settlementCurrency]);
 
+  // Load an expense into the form once per opening. The parent passes a new
+  // `editingSplits` array (and a new expense object after any refetch) on
+  // every render; re-running this then wiped the user's changes, so split
+  // edits never stuck. Re-load only when another expense is opened, or when
+  // its splits arrive after the form opened.
+  const loadedEditKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) loadedEditKey.current = null;
+  }, [open]);
+
   useEffect(() => {
     if (open) {
       if (editingExpense) {
+        const editKey = `${editingExpense.id}:${editingSplits && editingSplits.length > 0 ? "splits" : "none"}`;
+        if (loadedEditKey.current === editKey) return;
+        loadedEditKey.current = editKey;
         clearDraft();
         setSettlementDismissed(false);
         setTitle(editingExpense.title);
@@ -321,12 +334,12 @@ export function ExpenseFormModal({
         setSplitMode(persistedType);
 
         if (persistedType === "equal") {
-          // Equal split must default to every current trip member, not
-          // just whoever had non-zero shares before. The previous code
-          // pre-selected from editingSplits, so a byItem expense whose
-          // only claimant was User A would re-equal-split to give 100%
-          // to User A — the bug this fix is closing.
-          setSelectedMembers(new Set(defaultSelectedMemberIds));
+          // Keep the people who are actually in the split (e.g. "I paid,
+          // Sam owes all of it" is an equal split between Sam alone).
+          // split_type is read from the column, so a byItem expense never
+          // lands here. Fall back to everyone only when there are no splits.
+          const inSplit = (editingSplits ?? []).filter((s) => s.share_amount > 0).map((s) => s.user_id);
+          setSelectedMembers(new Set(inSplit.length > 0 ? inSplit : defaultSelectedMemberIds));
           setCustomAmounts({});
         } else if (persistedType === "custom" && editingSplits) {
           setSelectedMembers(new Set(editingSplits.map((s) => s.user_id)));

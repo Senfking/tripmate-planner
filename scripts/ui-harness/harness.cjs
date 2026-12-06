@@ -151,6 +151,13 @@ async function openApp(opts = {}) {
     if (p.startsWith("/rest/v1/rpc/get_public_profiles")) {
       return route.fulfill({ json: Object.entries(NAMES).map(([id, display_name]) => ({ id, display_name, avatar_url: null })) });
     }
+    if (p.startsWith("/rest/v1/rpc/replace_expense_splits")) {
+      // Same as the database function: drop the expense's splits, insert the new ones.
+      const { _expense_id, _splits } = JSON.parse(req.postData() || "{}");
+      fixtures.expense_splits = fixtures.expense_splits.filter((s) => s.expense_id !== _expense_id);
+      (_splits || []).forEach((s, i) => fixtures.expense_splits.push({ id: `${_expense_id}-r${Date.now()}-${i}`, expense_id: _expense_id, user_id: s.user_id, share_amount: Number(s.share_amount) }));
+      return route.fulfill({ status: 204, body: "" });
+    }
     if (p.startsWith("/rest/v1/rpc/")) return route.fulfill({ json: [] });
     if (!p.startsWith("/rest/v1/")) return route.fulfill({ json: {} });
 
