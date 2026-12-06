@@ -71,6 +71,8 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - The hue says what kind of thing it is, the same everywhere: flights and transport **sky**, stays **violet**, food **orange**, activities **pink**, shopping **indigo**, visa and entry **emerald**, insurance **rose**, payments and to-dos **amber**, Junto actions (AI, uploads, getting paid) **teal**, anything else **slate**.
   - Expense categories carry their `tone` and matching `color` in `src/lib/expenseCategories.ts` ("Other" uses a receipt icon, not "…", which reads as a menu); booking types use `bookingTone()`. The spending bar uses the same colours.
   - A count badge sits on the icon's top-right corner (`ring-2 ring-card`).
+  - Empty states use the same idea at `h-10 w-10` with stroke 1.5, in teal, above the title. Never a tinted square, gradient tile or circle behind an icon; an icon that was white on a coloured tile takes that tile's colour.
+- **Feedback:** on phones, "Send feedback" lives on More (and error toasts offer "Send to support"). The floating side tab is desktop-only, because on phones it covered content on every screen.
 - **Toolbars:** one primary button, then at most one grouped control (e.g. filter and search in one pill). More options go in a sheet behind the primary button, not in a row of small icons.
 - **iPhone status bar (iOS 26):** iOS checks the top centre of the page, 4px down. If the topmost element there is pinned (fixed or sticky), opaque, at least ~90% wide and taller than 10px, it paints the bar in that colour with a clean edge; otherwise it blurs the top ~105pt of the page. `theme-color` is ignored.
   - `StatusBarShield` in `AppLayout` is that element: a 12px fixed strip coloured like the top of the screen (white on trip sections, page grey elsewhere, teal while a `data-status-bar-hero` header is under it). Teal heroes start with a flat `#0f766e` band so bar and hero read as one.
@@ -95,7 +97,9 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
 | Micro | 150ms | `cubic-bezier(0.4, 0, 0.6, 1)` | Press (`active:scale-[0.98]` or `active:opacity-80`) |
 
 - Animations must stay inside the element they belong to. For example, the receipt scan laser is clipped to the photo with `overflow-hidden`.
-- Respect `prefers-reduced-motion` for anything that loops.
+- Push a screen: `.animate-slide-in` (28px from the right, 320ms, `cubic-bezier(0.32, 0.72, 0, 1)`, iOS's ease-out). Opening a row (expense, booking): `.rx-reveal` (6px drop-in, 280ms).
+- Press feedback instead of iOS's grey tap flash (turned off globally): buttons `active:scale-[0.97]` (in `buttonVariants`), cards `active:scale-[0.98]`, list rows a background tint. Bottom nav icons dip to 90% on press; the active tab is just teal with a slightly heavier stroke, no circle behind it.
+- Respect `prefers-reduced-motion` for anything that loops. `.rx-*` classes and `.animate-slide-in` are off there, and press scales use `motion-reduce:`.
 
 ## Checking your work
 

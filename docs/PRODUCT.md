@@ -94,6 +94,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 - **Bare icons and a clean top of the screen** (Dec 2026). Row icons are the coloured icon alone, with no tile behind it. The iPhone status bar now matches the top of each screen with a clean edge instead of iOS 26's blur: white on trip sections (whose header now stays pinned), teal over the teal headers, light grey elsewhere. One toast style (sonner) everywhere.
 
+- **Polish pass: no icon boxes anywhere, motion, cleaner details** (Dec 2026). Empty states, promo rows and trip results show bare icons. Buttons and cards press down slightly; screens slide in with iOS's easing; opened rows drop in. The bottom nav's active tab is just teal. "Happening now" is readable on the cover photo. On phones, feedback moved from the floating side tab to More. A new build now applies straight away if it arrives right after opening the app.
+
 ## Open questions
 
 - **Payment details visibility.** Fine for friend groups. If trips start being shared with large or public groups, limit IBAN visibility to people you have actually split an expense with.

@@ -48,7 +48,7 @@ export function TripStartBanner({
       <div className="relative w-full h-full">
         <img
           src={photoUrl}
-          alt={tripName}
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
         <div
@@ -93,7 +93,7 @@ export function TripEndBanner({
       <div className="relative w-full h-full">
         <img
           src={photoUrl}
-          alt={tripName}
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
         <div

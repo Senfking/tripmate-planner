@@ -722,9 +722,7 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
               { icon: Wallet, title: "One settle-up at the end", desc: "Multi-currency totals net down to the fewest payments possible." },
             ].map(({ icon: Icon, title, desc }) => (
               <li key={title} className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0D9488]/10">
-                  <Icon className="h-4 w-4 text-[#0D9488]" />
-                </div>
+                <Icon className="h-5 w-5 text-[#0D9488] shrink-0" strokeWidth={1.75} aria-hidden />
                 <div className="min-w-0">
                   <p className="text-[13px] font-semibold text-foreground leading-tight">{title}</p>
                   <p className="mt-0.5 text-[12px] text-muted-foreground leading-snug">{desc}</p>

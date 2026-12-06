@@ -1274,9 +1274,7 @@ export function ConciergePanel({ tripId, open, onClose, tripResult, memberCount,
                     }}
                   />
                   <div className="relative z-10 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                      <Sparkles className="h-5 w-5 text-white" />
-                    </div>
+                    <Sparkles className="h-6 w-6 shrink-0 text-white" strokeWidth={1.75} aria-hidden />
                     <div className="text-left">
                       <span className="text-[14px] font-bold text-white block leading-tight drop-shadow-sm">Surprise me</span>
                       <span className="text-[11px] text-white/80 leading-tight block drop-shadow-sm">Hidden gems & unexpected experiences</span>

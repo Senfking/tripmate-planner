@@ -171,8 +171,9 @@ export function IdeasTab({ tripId, myRole }: Props) {
     <div className="mx-auto w-full max-w-[700px] space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold text-foreground">Ideas</h2>
-          <p className="text-xs text-muted-foreground">
+          {/* The phone header already says "Ideas". */}
+          <h2 className="hidden text-lg font-bold text-foreground md:block">Ideas</h2>
+          <p className="text-[13px] text-muted-foreground md:text-xs">
             {isLoading
               ? "Loading…"
               : ideas.length === 0
@@ -216,9 +217,7 @@ export function IdeasTab({ tripId, myRole }: Props) {
         </div>
       ) : ideas.length === 0 ? (
         <div className="flex flex-col items-center text-center pt-12 pb-6 px-4">
-          <div className="h-14 w-14 rounded-2xl bg-[#0D9488]/10 flex items-center justify-center mb-4">
-            <Sparkles className="h-7 w-7 text-[#0D9488]" />
-          </div>
+          <Sparkles className="h-9 w-9 text-[#0D9488] mb-4" strokeWidth={1.5} aria-hidden />
           <h3 className="text-base font-bold text-foreground">No ideas yet</h3>
           <p className="mt-2 max-w-[280px] text-sm text-muted-foreground leading-relaxed">
             Be the first to propose an idea for this trip — a place, an activity, anything.

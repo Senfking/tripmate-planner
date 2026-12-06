@@ -114,9 +114,7 @@ export function AllClearPanel({
 
           {passportValidity && (
             <div className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-3 dark:border-emerald-900/70 dark:bg-emerald-950/20">
-              <div className="h-8 w-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 dark:bg-emerald-500 dark:text-emerald-950">
-                <ShieldCheck className="h-4 w-4" strokeWidth={2.25} />
-              </div>
+              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-300">
                   Passport validity
@@ -171,9 +169,7 @@ export function AllClearPanel({
 function HeaderContent({ possessive, destPhrase }: { possessive: string; destPhrase: string }) {
   return (
     <>
-      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(16,185,129,0.45)] ring-1 ring-inset ring-white/20">
-        <CheckCircle2 className="h-[20px] w-[20px]" strokeWidth={2.25} />
-      </div>
+      <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <p className="text-[15px] font-semibold text-foreground leading-tight tracking-tight">

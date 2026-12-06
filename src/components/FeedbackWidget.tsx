@@ -741,8 +741,10 @@ export function FeedbackWidget() {
 
   return (
     <>
-      {/* Vertical side tab - right edge, draggable vertically */}
-      {tabY != null && (
+      {/* Vertical side tab - right edge, draggable vertically. Desktop only:
+          on phones it sat over content on every screen, so feedback lives
+          under More ("Send feedback") and in error toasts there. */}
+      {tabY != null && !isMobile && (
         <button
           ref={fabRef}
           onClick={fabClick}

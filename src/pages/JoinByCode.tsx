@@ -111,9 +111,7 @@ export default function JoinByCode() {
       </button>
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-primary text-white">
-            <Hash className="h-6 w-6" />
-          </div>
+          <Hash className="h-8 w-8 text-[#0D9488] mb-2" strokeWidth={1.5} aria-hidden />
           <CardTitle className="text-2xl">Join a trip</CardTitle>
           <CardDescription>Enter the 6-character trip code to join.</CardDescription>
         </CardHeader>

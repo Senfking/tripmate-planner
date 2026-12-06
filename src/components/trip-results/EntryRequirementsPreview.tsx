@@ -139,9 +139,7 @@ export function EntryRequirementsPreview({
         </div>
 
         <div className="relative flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-inset ring-white/25 backdrop-blur-sm">
-            <ShieldCheck className="h-5 w-5 text-white" strokeWidth={2.25} />
-          </div>
+          <ShieldCheck className="h-6 w-6 shrink-0 text-white" strokeWidth={1.75} aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold leading-tight text-white">
               Will you need a visa for {destName ?? "this trip"}?

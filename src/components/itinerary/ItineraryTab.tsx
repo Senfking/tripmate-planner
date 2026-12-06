@@ -242,12 +242,7 @@ export function ItineraryTab({ tripId, tripStartDate, myRole, newItemIds }: Prop
       {/* Empty state: AI Builder as primary CTA */}
       {isEmpty ? (
         <div className="flex flex-col items-center justify-center pt-12 pb-6 text-center px-4">
-          <div
-            className="h-14 w-14 rounded-2xl flex items-center justify-center mb-5"
-            style={{ background: "var(--gradient-primary)" }}
-          >
-            <Sparkles className="h-7 w-7 text-primary-foreground" />
-          </div>
+          <Sparkles className="h-10 w-10 text-[#0D9488] mb-4" strokeWidth={1.5} aria-hidden />
           <h2 className="text-lg font-bold text-foreground">Plan with Junto AI</h2>
           <p className="mt-2 max-w-[280px] text-sm text-muted-foreground leading-relaxed">
             Tell us your destination and preferences — we'll generate a complete day-by-day itinerary.

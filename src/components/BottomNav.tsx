@@ -28,20 +28,15 @@ function NavTab({ to, label, icon: Icon }: { to: string; label: string; icon: Lu
     <RouterNavLink
       to={to}
       onClick={handleClick}
-      className="relative flex min-w-0 flex-1 flex-col items-center justify-end pb-1 pt-2 transition-all duration-300"
+      className="group relative flex min-w-0 flex-1 flex-col items-center justify-end pb-1 pt-2 transition-all duration-300"
     >
-      <div
-        className={cn(
-          "relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:opacity-80",
-          isActive && "bg-primary/10"
-        )}
-      >
+      <div className="relative flex h-8 w-8 items-center justify-center transition-transform duration-150 ease-out group-active:scale-90 motion-reduce:group-active:scale-100">
         <Icon
           className={cn(
             "transition-all duration-300",
             isActive ? "h-[22px] w-[22px] text-primary" : "h-5 w-5 text-muted-foreground/60"
           )}
-          strokeWidth={1.5}
+          strokeWidth={isActive ? 1.9 : 1.5}
         />
       </div>
       <span
@@ -90,7 +85,7 @@ export function BottomNav() {
           <div className="flex flex-col items-center -mt-6 px-2">
             <button
               onClick={() => navigate("/app/trips/new")}
-              className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-background bg-gradient-primary text-primary-foreground shadow-lg transition-transform duration-300 active:opacity-80"
+              className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-background bg-gradient-primary text-primary-foreground shadow-lg transition-transform duration-150 ease-out active:scale-90 motion-reduce:active:scale-100"
               aria-label="Start a new trip"
             >
               <Plus className="h-7 w-7" strokeWidth={2.5} />

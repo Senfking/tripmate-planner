@@ -59,9 +59,7 @@ const Ideas = () => {
 
       {!hasIdeas ? (
         <div className="flex flex-col items-center justify-center pt-20 text-center px-4 mt-4 md:max-w-[900px] md:mx-auto md:px-6 w-full">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0D9488]/10">
-            <Lightbulb className="h-8 w-8 text-[#0D9488]" />
-          </div>
+          <Lightbulb className="h-10 w-10 text-[#0D9488]" strokeWidth={1.5} aria-hidden />
           <h2 className="mt-5 text-lg font-bold text-foreground">No ideas yet</h2>
           <p className="mt-2 max-w-[280px] text-[15px] leading-relaxed text-muted-foreground">
             Save places, restaurants, and activities to your trips and they'll show up here.

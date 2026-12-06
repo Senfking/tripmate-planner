@@ -177,7 +177,7 @@ function HeroCard({ trip }: { trip: EnrichedTrip }) {
   const memberCount = trip.memberCount;
 
   return (
-    <Link to={`/app/trips/${trip.id}`} className="block">
+    <Link to={`/app/trips/${trip.id}`} className="block transition-transform duration-200 ease-out active:scale-[0.98] motion-reduce:active:scale-100">
       <div className="relative h-[320px] rounded-3xl overflow-hidden shadow-2xl">
         <img
           src={trip.photoUrl}
@@ -202,7 +202,11 @@ function HeroCard({ trip }: { trip: EnrichedTrip }) {
         {/* Bottom content */}
         <div className="absolute bottom-0 left-0 right-0 px-5 pb-5 flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "#0D9488" }}>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-white/90">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+              </span>
               Happening now
             </span>
             <p className="text-2xl font-bold leading-tight text-white mt-0.5 line-clamp-2">
@@ -263,7 +267,7 @@ function RegularCard({ trip }: { trip: EnrichedTrip }) {
   }
 
   return (
-    <Link to={`/app/trips/${trip.id}`} className="block">
+    <Link to={`/app/trips/${trip.id}`} className="block transition-transform duration-200 ease-out active:scale-[0.98] motion-reduce:active:scale-100">
       <div className="relative h-[160px] rounded-2xl overflow-hidden shadow-lg">
         <img
           src={trip.photoUrl}
@@ -933,7 +937,7 @@ export default function TripList() {
               <Link
                 key={trip.id}
                 to={`/app/trips/${trip.id}`}
-                className="group relative shrink-0 w-[220px] h-[120px] rounded-2xl overflow-hidden shadow-md text-left active:opacity-80 transition-opacity duration-150"
+                className="group relative shrink-0 w-[220px] h-[120px] rounded-2xl overflow-hidden shadow-md text-left transition-transform duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100"
               >
                 <img
                   src={trip.photoUrl}
@@ -997,7 +1001,7 @@ export default function TripList() {
                 <Link
                   key={draft.id}
                   to={`/app/trips/${draft.id}`}
-                  className="group relative shrink-0 w-[220px] h-[120px] rounded-2xl overflow-hidden shadow-md text-left active:opacity-80 transition-opacity duration-150"
+                  className="group relative shrink-0 w-[220px] h-[120px] rounded-2xl overflow-hidden shadow-md text-left transition-transform duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100"
                 >
                   <img
                     src={photoUrl}

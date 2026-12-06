@@ -286,9 +286,7 @@ const Itinerary = () => {
 
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center pt-16 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0D9488]/10">
-              <CalendarDays className="h-8 w-8 text-[#0D9488]" />
-            </div>
+            <CalendarDays className="h-10 w-10 text-[#0D9488]" strokeWidth={1.5} aria-hidden />
             <h2 className="mt-5 text-lg font-bold text-foreground">
               {filter === "all" ? "Nothing planned yet" : "Nothing confirmed for you yet"}
             </h2>

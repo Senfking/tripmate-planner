@@ -126,9 +126,7 @@ export function TripIdeasStrip({ tripId }: Props) {
           onClick={() => setAddOpen(true)}
           className="w-full rounded-2xl border border-dashed border-[#0D9488]/40 bg-[#0D9488]/5 px-4 py-5 text-left flex items-center gap-3 hover:bg-[#0D9488]/10 transition-colors"
         >
-          <div className="h-9 w-9 rounded-xl bg-[#0D9488]/15 flex items-center justify-center shrink-0">
-            <Sparkles className="h-4 w-4 text-[#0D9488]" />
-          </div>
+          <Sparkles className="h-5 w-5 text-[#0D9488] shrink-0" strokeWidth={1.75} aria-hidden />
           <div className="flex-1 min-w-0">
             <p className="text-[13px] font-semibold text-foreground">Start the conversation</p>
             <p className="text-[11px] text-muted-foreground">
