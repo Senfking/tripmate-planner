@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 
 export type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
@@ -140,10 +140,7 @@ export function useTripRealtime(tripId: string | undefined) {
       : TOAST_MESSAGES[table];
 
     if (message) {
-      toast({
-        description: `${displayName} ${message}`,
-        duration: 3000,
-      });
+      toast(`${displayName} ${message}`, { duration: 3000 });
     }
   }, [queryClient, tripId]);
 
@@ -203,7 +200,7 @@ export function useTripRealtime(tripId: string | undefined) {
         const now = Date.now();
         if (now - lastToastAt.current >= 5000) {
           lastToastAt.current = now;
-          toast({ description: "A member removed an activity", duration: 3000 });
+          toast("A member removed an activity", { duration: 3000 });
         }
       }
     }

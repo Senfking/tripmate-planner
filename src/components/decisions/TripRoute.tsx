@@ -40,7 +40,7 @@ import { AddToRouteDrawer } from "./AddToRouteDrawer";
 import { DateRangePicker } from "./DateRangePicker";
 import { validateRouteDate } from "./routeValidation";
 import type { RouteStop } from "@/hooks/useRouteStops";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 type Props = {
   stops: RouteStop[];
@@ -102,13 +102,13 @@ export function TripRoute({
   const confirmLock = () => {
     onLockRoute();
     setLockConfirm(false);
-    toast({ title: "Route locked 🔒" });
+    toast("Route locked 🔒");
   };
 
   const confirmUnlock = () => {
     onUnlockRoute();
     setUnlockConfirm(false);
-    toast({ title: "Route unlocked - you can now make changes" });
+    toast("Route unlocked - you can now make changes");
   };
 
   const handleStartEdit = (stop: RouteStop) => {

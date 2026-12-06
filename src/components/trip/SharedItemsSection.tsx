@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChevronDown, Plus, Trash2, Hand, Backpack } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { toast } from "sonner";
 
 const MAX_ITEMS = 15;
@@ -51,7 +51,7 @@ export function SharedItemsSection({ tripId }: { tripId: string }) {
     <div className="rounded-2xl border border-border bg-card">
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
-          <IconTile icon={Backpack} tone="amber" size="sm" />
+          <RowIcon icon={Backpack} tone="amber" size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-medium text-foreground">Who's bringing what?</span>
             <span className="block text-[12px] text-muted-foreground">

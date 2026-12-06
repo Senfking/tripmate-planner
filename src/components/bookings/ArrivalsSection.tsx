@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { IconTile } from "@/components/ui/IconTile";
+import { RowIcon } from "@/components/ui/RowIcon";
 import { format, formatDistanceToNow, isToday, isTomorrow, isBefore, parseISO, isValid, differenceInDays } from "date-fns";
 import { Plane, PlaneTakeoff, PlaneLanding, ChevronRight, X, ArrowRight } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -380,7 +380,7 @@ export function ArrivalsSection({ attachments, compact = false, tripDestination 
       className="w-full flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.995] group"
     >
       <div className="relative shrink-0">
-        <IconTile icon={Plane} tone="sky" />
+        <RowIcon icon={Plane} tone="sky" />
         {todayCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white ring-2 ring-background">
             {todayCount}

@@ -48,7 +48,7 @@ import {
   DrawerTitle,
   DrawerFooter,
 } from "@/components/ui/drawer";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { showErrorToast } from "@/lib/supabaseErrors";
 
 type Props = {
@@ -266,7 +266,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
         start_date: format(editDateRange.from, "yyyy-MM-dd"),
         end_date: format(editDateRange.to, "yyyy-MM-dd"),
       },
-      { onSuccess: () => { toast({ title: "Stop updated! ✏️" }); cancelEditing(); } }
+      { onSuccess: () => { toast("Stop updated! ✏️"); cancelEditing(); } }
     );
   };
 
@@ -280,14 +280,14 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
     });
     removeStop.mutate(
       { id: unconfirmId, cleanupDates: days.map((d) => format(d, "yyyy-MM-dd")) },
-      { onSuccess: () => { toast({ title: "Stop unconfirmed - back to voting" }); setUnconfirmId(null); } }
+      { onSuccess: () => { toast("Stop unconfirmed - back to voting"); setUnconfirmId(null); } }
     );
   };
 
   const createProposalHandler = async (data: any) => {
     try {
       await createProposal.mutateAsync(data);
-      toast({ title: data.startDate ? "Destination & dates suggested" : "Destination suggested" });
+      toast(data.startDate ? "Destination & dates suggested" : "Destination suggested");
     } catch (err) {
       showErrorToast(err, "Failed to add destination");
       throw new Error("failed");
@@ -440,7 +440,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                                   const days = eachDayOfInterval({ start: parseISO(stop.start_date), end: parseISO(stop.end_date) });
                                   removeStop.mutate(
                                     { id: stop.id, cleanupDates: days.map((d) => format(d, "yyyy-MM-dd")) },
-                                    { onSuccess: () => toast({ title: "Stop removed from route" }) }
+                                    { onSuccess: () => toast("Stop removed from route") }
                                   );
                                 }}
                                 className="flex items-center gap-1.5 text-xs text-destructive hover:underline"
@@ -543,7 +543,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                             if (e.key === "Enter") {
                               updateProposal.mutate(
                                 { proposalId: p.id, destination: editProposalDest.trim(), note: editProposalNote.trim() || null },
-                                { onSuccess: () => { toast({ title: "Updated" }); setEditingProposalId(null); } }
+                                { onSuccess: () => { toast("Updated"); setEditingProposalId(null); } }
                               );
                             }
                             if (e.key === "Escape") setEditingProposalId(null);
@@ -658,7 +658,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                               onClick={() => {
                                 updateProposal.mutate(
                                   { proposalId: p.id, destination: editProposalDest.trim(), note: editProposalNote.trim() || null },
-                                  { onSuccess: () => { toast({ title: "Updated" }); setEditingProposalId(null); } }
+                                  { onSuccess: () => { toast("Updated"); setEditingProposalId(null); } }
                                 );
                               }}
                             >
@@ -703,7 +703,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                                         if (!editDateOptionRange?.from || !editDateOptionRange?.to) return;
                                         updateDateOption.mutate(
                                           { dateOptionId: d.id, startDate: format(editDateOptionRange.from, "yyyy-MM-dd"), endDate: format(editDateOptionRange.to, "yyyy-MM-dd") },
-                                          { onSuccess: () => { toast({ title: "Dates updated" }); setEditingDateId(null); } }
+                                          { onSuccess: () => { toast("Dates updated"); setEditingDateId(null); } }
                                         );
                                       }}
                                     >
@@ -780,7 +780,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                                   if (!newDateRange?.from || !newDateRange?.to) return;
                                   addDateOption.mutate(
                                     { proposalId: p.id, startDate: format(newDateRange.from, "yyyy-MM-dd"), endDate: format(newDateRange.to, "yyyy-MM-dd") },
-                                    { onSuccess: () => { setShowAddDate(false); setNewDateRange(undefined); toast({ title: "Date option added" }); } }
+                                    { onSuccess: () => { setShowAddDate(false); setNewDateRange(undefined); toast("Date option added"); } }
                                   );
                                 }}
                               >
@@ -818,7 +818,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                         onVoteDateOption={(dateOptionId, value) => voteDateOption.mutate({ dateOptionId, value })}
                         onAddToRoute={(input) => {
                           addStop.mutate(input, {
-                            onSuccess: () => toast({ title: `${p.destination} added to route` }),
+                            onSuccess: () => toast(`${p.destination} added to route`),
                           });
                         }}
                         isAddingToRoute={addStop.isPending}
@@ -834,7 +834,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
                         <button
                           onClick={() => {
                             deleteProposal.mutate({ proposalId: p.id });
-                            toast({ title: "Suggestion removed" });
+                            toast("Suggestion removed");
                           }}
                           className="flex items-center gap-1.5 text-xs text-destructive hover:underline"
                         >
@@ -907,7 +907,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
         actions={
           <>
             <Button variant="ghost" onClick={() => setLockConfirm(false)}>Cancel</Button>
-            <Button onClick={() => { lockRoute.mutate(); setLockConfirm(false); toast({ title: "Route locked 🔒" }); }} disabled={lockRoute.isPending}>
+            <Button onClick={() => { lockRoute.mutate(); setLockConfirm(false); toast("Route locked 🔒"); }} disabled={lockRoute.isPending}>
               {lockRoute.isPending ? "Locking…" : "Lock route"}
             </Button>
           </>
@@ -926,7 +926,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
         actions={
           <>
             <Button variant="ghost" onClick={() => setUnlockConfirm(false)}>Cancel</Button>
-            <Button onClick={() => { unlockRoute.mutate(); setUnlockConfirm(false); toast({ title: "Route unlocked - you can now make changes" }); }} disabled={unlockRoute.isPending}>
+            <Button onClick={() => { unlockRoute.mutate(); setUnlockConfirm(false); toast("Route unlocked - you can now make changes"); }} disabled={unlockRoute.isPending}>
               Unlock route
             </Button>
           </>

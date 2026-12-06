@@ -12,7 +12,7 @@ import { CurrencyPicker } from "./CurrencyPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, WifiOff, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, MoreHorizontal, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
+import { CalendarIcon, WifiOff, Link2, Utensils, Car, Hotel, Ticket, ShoppingBag, Receipt as ReceiptIcon, ArrowLeftRight, Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
@@ -32,7 +32,7 @@ const CATEGORIES = [
   { value: "accommodation", label: "Stay", icon: Hotel },
   { value: "activities", label: "Activities", icon: Ticket },
   { value: "shopping", label: "Shopping", icon: ShoppingBag },
-  { value: "other", label: "Other", icon: MoreHorizontal },
+  { value: "other", label: "Other", icon: ReceiptIcon },
   { value: "settlement", label: "Settlement", icon: ArrowLeftRight },
 ];
 

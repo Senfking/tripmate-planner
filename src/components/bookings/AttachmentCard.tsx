@@ -20,7 +20,7 @@ import {
   Drawer, DrawerClose, DrawerContent, DrawerDescription,
   DrawerFooter, DrawerHeader, DrawerTitle,
 } from "@/components/ui/drawer";
-import { IconTile, bookingTone } from "@/components/ui/IconTile";
+import { RowIcon, bookingTone } from "@/components/ui/RowIcon";
 import type { AttachmentRow } from "@/hooks/useAttachments";
 
 const TYPE_ICONS: Record<string, React.ElementType> = {
@@ -264,7 +264,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
         {/* Compact row */}
         <div className="flex items-center gap-3 px-4 py-3.5">
           {/* Type icon */}
-          <IconTile icon={Icon} tone={bookingTone(attachment.type)} />
+          <RowIcon icon={Icon} tone={bookingTone(attachment.type)} />
 
           {/* Content */}
           <div className="flex-1 min-w-0 space-y-0.5">

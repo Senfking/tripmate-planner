@@ -48,6 +48,7 @@ interface TabHeroHeaderProps {
 export function TabHeroHeader({ title, subtitle, pills, children }: TabHeroHeaderProps) {
   return (
     <div
+      data-status-bar-hero
       className="relative w-full overflow-hidden rounded-b-[20px] md:hidden"
       style={{
         boxShadow: "0 6px 20px rgba(13, 148, 136, 0.20)",
@@ -67,6 +68,13 @@ export function TabHeroHeader({ title, subtitle, pills, children }: TabHeroHeade
           background:
             "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.0) 50%, rgba(255,255,255,0.05) 100%)",
         }}
+      />
+
+      {/* Flat teal along the top edge, the colour iOS paints behind the clock
+          (see StatusBarShield), so the bar and the header read as one. */}
+      <div
+        className="absolute inset-x-0 top-0 h-14 pointer-events-none"
+        style={{ background: "linear-gradient(to bottom, #0f766e 0px, #0f766e 12px, rgba(15,118,110,0) 100%)" }}
       />
 
       {/* Avatar - top right */}

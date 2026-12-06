@@ -47,7 +47,7 @@ import {
   Gift,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { showErrorToast } from "@/lib/supabaseErrors";
 
 /* ───────── helpers ───────── */
@@ -576,7 +576,7 @@ const More = () => {
     await refreshProfile();
     setSavingName(false);
     setEditingName(false);
-    toast({ title: "Display name updated" });
+    toast("Display name updated");
   };
 
   const handleSaveNationalities = async () => {
@@ -604,7 +604,7 @@ const More = () => {
     }
     await refreshProfile();
     setShowNationalities(false);
-    toast({ title: "Nationalities updated" });
+    toast("Nationalities updated");
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -654,7 +654,7 @@ const More = () => {
       const avatarUrl = `${publicUrl}?t=${Date.now()}`;
       await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
       await refreshProfile();
-      toast({ title: "Profile photo updated" });
+      toast("Profile photo updated");
     } catch (err) {
       showErrorToast(err, "Failed to upload photo");
     }
@@ -665,7 +665,7 @@ const More = () => {
     await supabase.from("profiles").update({ default_currency: currency }).eq("id", user.id);
     await refreshProfile();
     setShowCurrency(false);
-    toast({ title: `Default currency set to ${currency}` });
+    toast(`Default currency set to ${currency}`);
   };
 
   const handleResetPassword = async () => {
@@ -674,7 +674,7 @@ const More = () => {
     if (error) {
       showErrorToast(error, "Couldn't send reset email");
     } else {
-      toast({ title: "Password reset email sent - check your inbox" });
+      toast("Password reset email sent - check your inbox");
     }
   };
 
@@ -684,7 +684,7 @@ const More = () => {
     if (error) {
       showErrorToast(error, "Couldn't change email");
     } else {
-      toast({ title: `Confirmation sent to ${newEmail.trim()}` });
+      toast(`Confirmation sent to ${newEmail.trim()}`);
       setShowEmailDrawer(false);
       setNewEmail("");
     }
@@ -725,7 +725,7 @@ const More = () => {
         setDeleting(false);
         return;
       }
-      toast({ title: "Account deleted" });
+      toast("Account deleted");
       navigate("/ref", { replace: true });
     } catch (err) {
       showErrorToast(err, "Couldn't delete account");
@@ -760,7 +760,7 @@ const More = () => {
   const handleCopyReferral = useCallback(() => {
     if (profile?.referral_code) {
       navigator.clipboard.writeText(profile.referral_code);
-      toast({ title: "Code copied!" });
+      toast("Code copied!");
       trackEvent("referral_code_copied", { type: "code" }, user?.id);
     }
   }, [profile?.referral_code, user?.id]);
@@ -768,7 +768,7 @@ const More = () => {
   const handleCopyReferralLink = useCallback(() => {
     if (profile?.referral_code) {
       navigator.clipboard.writeText(`https://junto.pro/ref?ref=${profile.referral_code}`);
-      toast({ title: "Copied!" });
+      toast("Copied!");
       trackEvent("referral_code_copied", { type: "link" }, user?.id);
     }
   }, [profile?.referral_code, user?.id]);
@@ -1092,7 +1092,7 @@ const More = () => {
             <Button
               size="sm"
               variant={tier === "pro" ? "outline" : "default"}
-              onClick={() => toast({ title: "Coming soon! 🚀" })}
+              onClick={() => toast("Coming soon! 🚀")}
             >
               {tier === "pro" ? "Manage" : "Upgrade to Pro"}
             </Button>
