@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { ensureFreshSession } from "@/lib/sessionRefresh";
+import { appScrollTop } from "@/lib/appScroll";
 
 const THRESHOLD = 64;
 const MAX_PULL = 120;
@@ -27,7 +28,7 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
   }, []);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
-    if (refreshing || window.scrollY > 0) return;
+    if (refreshing || appScrollTop() > 0) return;
     startYRef.current = e.touches[0].clientY;
     activeRef.current = true;
   }, [refreshing]);

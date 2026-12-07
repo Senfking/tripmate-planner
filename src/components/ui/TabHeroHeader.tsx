@@ -17,7 +17,7 @@ function HeaderAvatar() {
       to="/app/more"
       className="absolute z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/20 ring-[1.5px] ring-white/30 overflow-hidden md:hidden"
       style={{
-        top: "calc(env(safe-area-inset-top, 0px) + 14px)",
+        top: 14,
         right: 18,
         boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
       }}
@@ -45,13 +45,19 @@ interface TabHeroHeaderProps {
   children?: ReactNode;
 }
 
+/**
+ * Teal header card at the top of the main tabs (phones only).
+ *
+ * A card with margins, not a full-bleed band: the top of the phone screen
+ * stays the light page colour under the iPhone clock (see AppLayout's
+ * TopStrip), and the card scrolls away below it.
+ */
 export function TabHeroHeader({ title, subtitle, pills, children }: TabHeroHeaderProps) {
   return (
     <div
-      data-status-bar-hero
-      className="relative w-full overflow-hidden rounded-b-[20px] md:hidden"
+      className="relative mx-4 overflow-hidden rounded-[24px] md:hidden"
       style={{
-        boxShadow: "0 6px 20px rgba(13, 148, 136, 0.20)",
+        boxShadow: "0 8px 24px -8px rgba(13, 148, 136, 0.35)",
       }}
     >
       {/* Gradient base */}
@@ -70,13 +76,6 @@ export function TabHeroHeader({ title, subtitle, pills, children }: TabHeroHeade
         }}
       />
 
-      {/* Flat teal along the top edge, the colour iOS paints behind the clock
-          (see StatusBarShield), so the bar and the header read as one. */}
-      <div
-        className="absolute inset-x-0 top-0 h-14 pointer-events-none"
-        style={{ background: "linear-gradient(to bottom, #0f766e 0px, #0f766e 12px, rgba(15,118,110,0) 100%)" }}
-      />
-
       {/* Avatar - top right */}
       <HeaderAvatar />
 
@@ -84,7 +83,7 @@ export function TabHeroHeader({ title, subtitle, pills, children }: TabHeroHeade
       <div
         className="relative z-10 flex flex-col"
         style={{
-          paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)",
+          paddingTop: 16,
           paddingLeft: 22,
           paddingRight: 22,
           paddingBottom: 18,

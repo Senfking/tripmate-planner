@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_PAGE, STATUS_BAR_WHITE } from "./statusBar";
+import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_BUILDER, STATUS_BAR_PAGE, STATUS_BAR_WHITE } from "./statusBar";
 
 const TRIP = "c8dc3f2a-ebd1-4d57-941d-0e7db561f54f";
 
@@ -19,10 +19,14 @@ describe("statusBarColorFor", () => {
   it("matches the page background on More", () => {
     expect(statusBarColorFor("/app/more")).toBe(STATUS_BAR_PAGE);
   });
+
+  it("matches the trip builder's lighter grey", () => {
+    expect(statusBarColorFor("/trips/new")).toBe(STATUS_BAR_BUILDER);
+  });
 });
 
 describe("applyStatusBarColor", () => {
-  it("sets the body colour and theme-color, and restores both", () => {
+  it("sets the page colour and theme-color, and restores them", () => {
     const meta = document.createElement("meta");
     meta.name = "theme-color";
     meta.content = "#123456";
@@ -32,10 +36,12 @@ describe("applyStatusBarColor", () => {
     const restore = applyStatusBarColor("#ffffff");
     expect(meta.getAttribute("content")).toBe("#ffffff");
     expect(document.body.style.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(document.documentElement.style.backgroundColor).toBe("rgb(255, 255, 255)");
 
     restore();
     expect(meta.getAttribute("content")).toBe("#123456");
     expect(document.body.style.backgroundColor).toBe("");
+    expect(document.documentElement.style.backgroundColor).toBe("");
     meta.remove();
   });
 });

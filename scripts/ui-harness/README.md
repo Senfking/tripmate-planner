@@ -44,6 +44,15 @@ DEVICE="iPhone SE" node scripts/ui-harness/offline-expense.cjs ui-shots
 
 Like Postgres, the harness answers a plain insert of an existing `id` with 409 / `23505`.
 
+## Top of the screen (iPhone status bar)
+
+`status-bar.cjs` checks that nothing ever scrolls under the iPhone clock: on every main screen and phone size, the document stays still, the page box scrolls, and the top strip's pixels are one colour that doesn't change after scrolling. It also flags a page wrapper left with a transform, which traps fixed overlays.
+
+```bash
+node scripts/ui-harness/status-bar.cjs ui-shots
+DEVICES="iPhone 16" node scripts/ui-harness/status-bar.cjs ui-shots
+```
+
 ## Options
 
 `openApp` takes these options:

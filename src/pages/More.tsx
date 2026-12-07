@@ -788,8 +788,8 @@ const More = () => {
   const tier = (profile?.subscription_tier || "free") as "free" | "pro";
 
   return (
-    <div className="flex-1 bg-muted/40">
-      <div className="min-h-dvh flex flex-col px-4 pb-32 space-y-4 md:max-w-[640px] md:mx-auto md:px-8" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.5rem)" }}>
+    <div className="flex-1 md:bg-muted/40">
+      <div className="min-h-dvh flex flex-col px-4 pt-2 pb-32 space-y-4 md:max-w-[640px] md:mx-auto md:px-8 md:pt-6">
       {/* ── Back button ── */}
       <button
         onClick={back}

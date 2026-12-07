@@ -42,6 +42,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchEurRates } from "@/lib/fetchCrossRates";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Props {
   tripId: string;
@@ -436,12 +437,18 @@ export function TripResultsView({ tripId, planId, result, onClose, onRegenerate,
   );
 
   const mapOpen = mapState !== "closed";
+  // Phones: always scroll inside the view, never the document. iOS 26 blurs
+  // whatever scrolls up under the iPhone clock; a still document has nothing
+  // there to blur (same reason as AppLayout's phone shell).
+  const isPhone = useIsMobile();
+  const pinned = mapOpen || isPhone;
 
   // When the map panel is open, the layout becomes a constrained split-view
   // and the itinerary column gets its own internal scroll (so the map stays
-  // fixed at the side). When the map is closed, the document itself is the
-  // scroller — this lets full-page screenshot tools and browser features
-  // (find-in-page, middle-click autoscroll) work normally.
+  // fixed at the side). On phones it always scrolls inside (see `pinned`).
+  // Otherwise the document itself is the scroller — this lets full-page
+  // screenshot tools and browser features (find-in-page, middle-click
+  // autoscroll) work normally.
   //
   // Because the view portals into <body> alongside the underlying app shell
   // (sidebar, header, etc.), we hide the rest of <body>'s children while
@@ -457,28 +464,28 @@ export function TripResultsView({ tripId, planId, result, onClose, onRegenerate,
       el.style.display = "none";
     });
     const prevBodyOverflow = document.body.style.overflow;
-    if (mapOpen) document.body.style.overflow = "hidden";
+    if (pinned) document.body.style.overflow = "hidden";
     return () => {
       siblings.forEach((el, i) => {
         el.style.display = prev[i];
       });
       document.body.style.overflow = prevBodyOverflow;
     };
-  }, [mapOpen]);
+  }, [pinned]);
 
   return createPortal(
     <div
       id="trip-results-portal-root"
       className={cn(
         "z-[9999] bg-background flex",
-        mapOpen ? "fixed inset-0" : "absolute top-0 left-0 right-0 min-h-screen w-full"
+        pinned ? "fixed inset-0" : "absolute top-0 left-0 right-0 min-h-screen w-full"
       )}
     >
       {/* Itinerary scroll area */}
       <div
         className={cn(
           "min-w-0 flex-1",
-          mapOpen ? "overflow-y-auto h-full" : ""
+          pinned ? "overflow-y-auto overscroll-y-contain h-full" : ""
         )}
         data-results-scroll-root="true"
       >

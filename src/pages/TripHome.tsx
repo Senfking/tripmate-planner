@@ -66,7 +66,8 @@ function LiveIndicator({ status }: { status: ConnectionStatus }) {
   return (
     <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(8px)" }}>
       <span className={`h-1.5 w-1.5 rounded-full ${config.color} ${config.pulse ? "animate-pulse" : ""}`} />
-      <span className="text-[11px] text-white/90 font-medium">{config.label}</span>
+      {/* "Reconnecting…" doesn't fit beside "My Trips" on a phone; the amber dot says it. */}
+      <span className={`text-[11px] text-white/90 font-medium ${status === "reconnecting" ? "max-sm:sr-only" : ""}`}>{config.label}</span>
     </div>
   );
 }
@@ -658,7 +659,7 @@ export default function TripHome() {
       {/* ─── HERO PHOTO — title and card both overlap the image so rounded corners never expose page background. */}
       <div
         ref={heroRef}
-        className="relative w-full overflow-hidden"
+        className="relative overflow-hidden max-md:mx-4 max-md:rounded-[28px] max-md:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.35)] md:w-full"
         style={{ height: "clamp(260px, 32vh, 300px)" }}
       >
         <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #0D9488, #0369a1)" }} />
@@ -675,7 +676,7 @@ export default function TripHome() {
         <button
           onClick={() => navigate("/app/trips")}
           className="absolute left-4 md:hidden flex items-center gap-1.5 rounded-full px-3 py-1.5 text-white text-sm hover:bg-black/40 transition-colors"
-          style={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(8px)" }}
+          style={{ top: "calc(var(--safe-top) + 12px)", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(8px)" }}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           My Trips
@@ -683,7 +684,7 @@ export default function TripHome() {
 
         {/* Right side: Share + Settings + Camera + Live */}
         {!builderOpen && (
-          <div className="absolute right-4 flex items-center gap-2" style={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}>
+          <div className="absolute right-4 flex items-center gap-2" style={{ top: "calc(var(--safe-top) + 12px)" }}>
             <LiveIndicator status={connectionStatus} />
             <button
               onClick={() => setShareInviteOpen(true)}
@@ -738,7 +739,7 @@ export default function TripHome() {
         )}
 
         {/* ─── TRIP HEADER (title overlay on hero image) ─── */}
-        <div className="absolute inset-x-0 bottom-0 z-[4] px-6 pb-12 pointer-events-none md:max-w-[700px] md:mx-auto md:px-8">
+        <div className="absolute inset-x-0 bottom-0 z-[4] px-6 pb-6 pointer-events-none md:pb-12 md:max-w-[700px] md:mx-auto md:px-8">
           <p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80">
             {tripPhase.live && (
               <span className="relative flex h-1.5 w-1.5">
@@ -760,7 +761,7 @@ export default function TripHome() {
       </div>
 
       {/* ─── CONTENT CARD — rounded top, elevated shadow, overlaps hero ─── */}
-      <div className="relative z-[6] flex-1 -mt-6 rounded-t-3xl bg-background shadow-[0_-10px_28px_-14px_rgba(0,0,0,0.28)]">
+      <div className="relative z-[6] flex-1 bg-background md:-mt-6 md:rounded-t-3xl md:shadow-[0_-10px_28px_-14px_rgba(0,0,0,0.28)]">
         <div className="px-4 pt-5 md:max-w-[700px] md:mx-auto md:px-8">
           <div className="flex flex-wrap items-center gap-2">
             {numDays !== null && (

@@ -248,7 +248,7 @@ export default function TripSection() {
   return (
     <div className="flex flex-col min-h-dvh animate-slide-in bg-background">
       {/* Mobile section header - hidden on desktop where the root DesktopHeader is visible */}
-      <header className="sticky top-0 z-40 bg-card border-b px-4 py-3 md:hidden" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
+      <header className="sticky top-0 z-40 bg-card border-b px-4 pb-3 pt-0.5 md:hidden">
         <div className="flex items-center gap-1">
           <button
             onClick={() => navigate(`/app/trips/${tripId}`)}

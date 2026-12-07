@@ -76,10 +76,7 @@ export function DecisionsFlow({
       const tryScroll = () => {
         const el = document.getElementById(targetId);
         if (el) {
-          const rect = el.getBoundingClientRect();
-          const scrollContainer = document.documentElement;
-          const targetY = rect.top + scrollContainer.scrollTop - window.innerHeight * 0.2;
-          window.scrollTo({ top: Math.max(0, targetY), behavior: "smooth" });
+          appScrollToElement(el, window.innerHeight * 0.2);
         } else if (attempts < 5) {
           attempts++;
           setTimeout(tryScroll, 150);
@@ -179,6 +176,7 @@ import { Label } from "@/components/ui/label";
 import { Plus, X, ListChecks } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { appScrollToElement } from "@/lib/appScroll";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 function PreferencesContent({ tripId, myRole, highlightedPollId }: { tripId: string; myRole: string | undefined; highlightedPollId?: string }) {
