@@ -94,6 +94,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 - **Bare icons and a clean top of the screen** (Dec 2026). Row icons are the coloured icon alone, with no tile behind it. The iPhone status bar now matches the top of each screen with a clean edge instead of iOS 26's blur: white on trip sections (whose header now stays pinned), teal over the teal headers, light grey elsewhere. One toast style (sonner) everywhere.
 
+- **Clean top of the screen, for real** (Dec 2026). On phones the page now scrolls below a solid light strip under the clock, so iOS 26 never has anything to blur there: the top looks like a native app (black clock on the screen's own light colour). The teal headers and the trip photo are rounded cards with margins. Also fixed: full-screen overlays opened from the trip home or a trip section (photo crop, trip builder) could open in the wrong place after scrolling. Check: `scripts/ui-harness/status-bar.cjs`.
+
 - **Polish pass: no icon boxes anywhere, motion, cleaner details** (Dec 2026). Empty states, promo rows and trip results show bare icons. Buttons and cards press down slightly; screens slide in with iOS's easing; opened rows drop in. The bottom nav's active tab is just teal. "Happening now" is readable on the cover photo. On phones, feedback moved from the floating side tab to More. A new build now applies straight away if it arrives right after opening the app.
 
 ## Open questions

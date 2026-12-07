@@ -59,6 +59,7 @@
 - `npm run build` runs `prebuild`, which regenerates `public/sitemap.xml` from the live `trip_templates` table. In a sandbox without network access to Supabase it drops every template URL. Don't commit that diff: `git checkout -- public/sitemap.xml`. The production build regenerates it.
 - React Query pauses fetches and mutations while offline (default `networkMode: "online"`). `qc.fetchQuery` then waits for the connection, so an offline flow that awaits it hangs: read the cache with `getQueryData` first. A mutation that must run offline needs `networkMode: "always"`.
 - New expenses go through the outbox (`src/lib/expenseOutbox.ts`, mounted by `ExpenseOutboxSync` in `App.tsx`). The expense id is generated on the phone and is the idempotency key: a repeated insert answers 23505, which means "already saved". Don't add another insert path for new expenses; call `addExpense` from `useExpenses`.
+- On phones the document never scrolls: `AppLayout` scrolls `#app-scroll` below a solid strip so nothing goes under the iPhone clock (iOS 26 blurs it). Use `src/lib/appScroll.ts` instead of `window.scrollY` / `window.scrollTo`, and `var(--safe-top)` instead of `env(safe-area-inset-top)` for in-page headers. See "iPhone status bar" in `docs/DESIGN.md`.
 - queryFn results must be JSON-serializable. No `Date`, `Set`, `Map`, or other non-JSON-safe types — they break the localStorage persister. Use ISO strings or epoch milliseconds for timestamps.
 
 ### Known Architecture Issues

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -11,71 +11,26 @@ import { FeedbackWidget } from "@/components/FeedbackWidget";
 import { BetaBadge } from "@/components/BetaBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_TEAL } from "@/lib/statusBar";
+import { APP_SCROLL_ID } from "@/lib/appScroll";
 
 /**
- * Keeps iOS 26's blur off the top of the home-screen app.
+ * The solid strip at the top of the phone screen, under the iPhone clock.
  *
- * iOS looks at the top centre of the page, 4px down. If the topmost element
- * there is a pinned (fixed or sticky), opaque, full-width box taller than
- * 10px, it paints the status bar in that box's colour with a clean edge.
- * Otherwise it blurs the top ~105pt of the page. `theme-color` is ignored.
- * `scripts/ui-harness/status-bar.cjs` checks every main screen against this.
- *
- * Two strips, pointer-events off, phones only:
- * - Under the clock (only has height in installs that draw under the clock,
- *   where the clock text is white): teal, so the time stays readable.
- * - Below that, 12px in the colour of whatever is at the top of the screen:
- *   teal while a `data-status-bar-hero` header is under it, otherwise the
- *   screen's own colour (white on trip sections, the page grey elsewhere).
- *   So the top reads as part of the app, never as a separate band.
- * Never give these a backdrop-filter or transparency: iOS then blurs again.
+ * On phones the document never scrolls: AppLayout pins itself to the screen
+ * and scrolls `#app-scroll`, which starts below this strip. So nothing ever
+ * moves under the clock and iOS 26 has nothing to blur or tint there. The
+ * strip is the screen's own light background (white on trip sections, the
+ * page grey elsewhere) and 16px tall below the clock, enough to cover the
+ * soft edge iOS draws just under the status bar.
+ * In old installs that draw under the clock (white clock text), the part
+ * behind the clock is teal so the time stays readable.
+ * `scripts/ui-harness/status-bar.cjs` checks this on every main screen.
  */
-function StatusBarShield({ baseColor }: { baseColor: string }) {
-  const stripRef = useRef<HTMLDivElement>(null);
-  const [overHero, setOverHero] = useState(false);
-
-  useEffect(() => {
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const strip = stripRef.current?.getBoundingClientRect();
-      if (!strip) return;
-      let over = false;
-      document.querySelectorAll<HTMLElement>("[data-status-bar-hero]").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.top <= strip.top + 1 && r.bottom >= strip.bottom) over = true;
-      });
-      setOverHero(over);
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
-    check();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    // Heroes appear after their data loads.
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      observer.disconnect();
-    };
-  }, []);
-
+function TopStrip({ color }: { color: string }) {
   return (
-    <>
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 z-[45] md:hidden"
-        style={{ height: "env(safe-area-inset-top, 0px)", backgroundColor: STATUS_BAR_TEAL }}
-      />
-      <div
-        ref={stripRef}
-        aria-hidden
-        className="pointer-events-none fixed inset-x-0 z-[45] h-3 md:hidden"
-        style={{ top: "env(safe-area-inset-top, 0px)", backgroundColor: overHero ? STATUS_BAR_TEAL : baseColor }}
-      />
-    </>
+    <div aria-hidden className="app-shell-top md:hidden" style={{ backgroundColor: color }}>
+      <div style={{ height: "env(safe-area-inset-top, 0px)", backgroundColor: STATUS_BAR_TEAL }} />
+    </div>
   );
 }
 
@@ -140,10 +95,17 @@ function HeaderAvatar() {
 export function AppLayout() {
   const location = useLocation();
 
-  // Match the strip behind the iPhone clock to the top of this screen.
+  // Match the strip under the iPhone clock to the top of this screen.
   // See src/lib/statusBar.ts.
   const statusBarColor = statusBarColorFor(location.pathname);
   useEffect(() => applyStatusBarColor(statusBarColor), [statusBarColor]);
+
+  // Phones: pin the document so only #app-scroll moves (see index.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("app-shell");
+    return () => root.classList.remove("app-shell");
+  }, []);
 
   // Hide mobile bottom nav on trip detail pages (was previously handled by routing outside AppLayout)
   const isTripPage = /^\/app\/trips\/[^/]+/.test(location.pathname) && location.pathname !== "/app/trips/new";
@@ -154,21 +116,22 @@ export function AppLayout() {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-dvh w-full bg-background">
-        <StatusBarShield baseColor={statusBarColor} />
+      <div className="app-shell-root flex w-full bg-background md:min-h-dvh">
+        <TopStrip color={statusBarColor} />
         <AppSidebar />
+        {/* Phones: this box scrolls the page (see src/lib/appScroll.ts).
+            Desktop: display: contents, so the window scrolls as before. */}
+        <div id={APP_SCROLL_ID} className="app-scroll md:contents" style={{ backgroundColor: statusBarColor }}>
         {/* overflow-x-clip, not hidden: "hidden" makes this a scroll container,
             which stops sticky headers below it from sticking. */}
-        <div className="flex flex-1 flex-col min-w-0 overflow-x-clip">
+        <div className="app-column flex flex-1 flex-col min-w-0 overflow-x-clip">
           {/* Desktop top header */}
           <DesktopHeader />
 
           {/* Mobile header - only on non-global-tab pages */}
           {!hideHeader && (
             <header
-              data-status-bar-hero
               className="sticky top-0 z-40 flex h-[52px] items-center px-4 text-white relative overflow-hidden border-b bg-gradient-primary md:hidden"
-              style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
             >
               <div
                 className="absolute inset-0 pointer-events-none"
@@ -201,6 +164,7 @@ export function AppLayout() {
               </div>
             </PullToRefresh>
           </main>
+        </div>
         </div>
 
         {!isTripPage && <BottomNav />}

@@ -1,6 +1,7 @@
 import { Map, CalendarDays, Lightbulb, DollarSign, Plus, type LucideIcon } from "lucide-react";
 import { NavLink as RouterNavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { appScrollTo } from "@/lib/appScroll";
 import { useGlobalExpenses } from "@/hooks/useGlobalExpenses";
 
 const leftTabs: { to: string; label: string; icon: LucideIcon }[] = [
@@ -20,7 +21,7 @@ function NavTab({ to, label, icon: Icon }: { to: string; label: string; icon: Lu
   const handleClick = (e: React.MouseEvent) => {
     if (isActive) {
       e.preventDefault();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      appScrollTo({ top: 0, behavior: "smooth" });
     }
   };
 

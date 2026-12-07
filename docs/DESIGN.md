@@ -74,12 +74,15 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Empty states use the same idea at `h-10 w-10` with stroke 1.5, in teal, above the title. Never a tinted square, gradient tile or circle behind an icon; an icon that was white on a coloured tile takes that tile's colour.
 - **Feedback:** on phones, "Send feedback" lives on More (and error toasts offer "Send to support"). The floating side tab is desktop-only, because on phones it covered content on every screen.
 - **Toolbars:** one primary button, then at most one grouped control (e.g. filter and search in one pill). More options go in a sheet behind the primary button, not in a row of small icons.
-- **iPhone status bar (iOS 26):** iOS checks the top centre of the page, 4px down. If the topmost element there is pinned (fixed or sticky), opaque, at least ~90% wide and taller than 10px, it paints the bar in that colour with a clean edge; otherwise it blurs the top ~105pt of the page. `theme-color` is ignored.
-  - `StatusBarShield` in `AppLayout` is that element: a 12px fixed strip coloured like the top of the screen (white on trip sections, page grey elsewhere, teal while a `data-status-bar-hero` header is under it). Teal heroes start with a flat `#0f766e` band so bar and hero read as one.
-  - Nothing else may sit pinned across the top of the screen on phones, not even an empty, invisible container (an empty toast viewport there kept the blur on every screen). Toasts use `sonner` only.
-  - The app layout uses `overflow-x-clip`, not `overflow-x-hidden`, so sticky headers stick.
-  - `apple-mobile-web-app-status-bar-style` stays `default`. Home-screen installs keep the style they were added with, so keep `env(safe-area-inset-top)` paddings for older installs.
-  - Check with `node scripts/ui-harness/status-bar.cjs` after changing any header. Confirm on a real iPhone: simulators don't show the blur.
+- **iPhone status bar (iOS 26):** iOS 26 blurs and tints whatever scrolls up under the clock of a home-screen app, so on phones nothing ever does.
+  - The document never scrolls on phones. `AppLayout` pins itself to the screen (`.app-shell-root`) and scrolls `#app-scroll`, which starts below a solid 16px strip (`.app-shell-top`). The strip and the html background are the screen's own light colour from `statusBarColorFor()`: white on trip sections, gray-50 on the trip builder, page grey elsewhere. Black clock on a light bar, like a native app.
+  - Nothing coloured touches the top edge. Teal headers (`TabHeroHeader`) and the trip home photo are cards with 16px margins (`mx-4`, rounded) that scroll away below the strip.
+  - Scroll code uses `src/lib/appScroll.ts` (`appScrollTop`, `appScrollTo`, `appScrollToElement`, `onAppScroll`), never `window.scrollY` / `window.scrollTo`, so it works with either scroller.
+  - In-page headers leave `var(--safe-top)` at the top, not `env(safe-area-inset-top)`: it is 0 inside the shell, where the strip already covers the clock. Full-screen overlays (`fixed inset-0`) keep `env()`.
+  - Don't leave a transform on a page wrapper after an animation (`animation-fill-mode: both` with a `translate`): the wrapper then becomes the box `position: fixed` overlays inside it cover. Use `backwards`.
+  - The AI plan (`TripResultsView`) also scrolls inside its own box on phones.
+  - `apple-mobile-web-app-status-bar-style` stays `default`. Older installs that draw under the clock (white clock text) get a teal band behind it.
+  - Check with `node scripts/ui-harness/status-bar.cjs`: on every main screen and phone size, the document stays still and the top strip's pixels never change while scrolling.
 - **Loading:** skeletons, not spinners. Lists that refetch use `placeholderData: keepPreviousData` (see CLAUDE.md).
 - **Offline and pending sync:**
   - A row that only exists on the phone starts its subtitle with `CloudOff` + "Waiting to sync ·" (`text-foreground/70`). While sending: `RefreshCw` (`motion-safe:animate-spin`) + "Syncing ·". Refused: `CircleAlert` + "Couldn't sync ·" in `text-amber-600`.
