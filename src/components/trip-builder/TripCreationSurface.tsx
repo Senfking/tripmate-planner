@@ -1,4 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { PageTopBar } from "@/components/PageTopBar";
+import { STATUS_BAR_BUILDER } from "@/lib/statusBar";
 import { ArrowRight, FileText, ListChecks, Loader2, Map, Sparkles, Users } from "lucide-react";
 
 /**
@@ -166,8 +168,12 @@ export function TripCreationSurface({
   );
 
   return (
-    <section className="relative w-full bg-gray-50" style={{ paddingTop: "var(--safe-top)" }}>
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 py-8 sm:py-12">
+    <section className="relative w-full bg-gray-50">
+      {/* Phones: a bar under the clock that content slides beneath. Wider
+          screens: just the clock's height. */}
+      <PageTopBar title="New trip" color={STATUS_BAR_BUILDER} />
+      <div className="hidden md:block" style={{ height: "var(--safe-top)" }} />
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-3 pb-8 sm:py-12">
         {templateCard ? (
           <div className="grid gap-6 md:grid-cols-5 md:items-stretch">
             <div className="md:order-1 md:col-span-2">{templateCard}</div>

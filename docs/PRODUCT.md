@@ -109,6 +109,8 @@ Other parts of the app still need to keep working but aren't a focus:
 
 - **Polish pass: no icon boxes anywhere, motion, cleaner details** (Dec 2026). Empty states, promo rows and trip results show bare icons. Buttons and cards press down slightly; screens slide in with iOS's easing; opened rows drop in. The bottom nav's active tab is just teal. "Happening now" is readable on the cover photo. On phones, feedback moved from the floating side tab to More. A new build now applies straight away if it arrives right after opening the app.
 
+- **Full screen, edge to edge, no bands under the clock** (Dec 2026). Replaces the solid strip above. Screens fill the phone top to bottom again: the teal tab headers and the trip photo run up behind the clock at full width, and the app reaches the bottom edge in older installs (iOS 26 left a strip there). The status bar takes the colour of what is behind it, and only one flat colour is ever there, so iOS's tint can't show as a band. On the main tabs a teal bar is pinned under the clock; as you scroll it fills in and shows the tab's title, like an iOS large title. The trip photo stretches when pulled down, moves slower than the page, and turns into a light bar with the trip name. Profile and New trip got the same kind of bar. Opening the app slowly now shows the Home Screen icon with a light sweeping across it instead of a spinner. Check: `scripts/ui-harness/status-bar.cjs`, which draws the top of every screen the way the iPhone shows it.
+
 ## Open questions
 
 - **Payment details visibility.** Fine for friend groups. If trips start being shared with large or public groups, limit IBAN visibility to people you have actually split an expense with.

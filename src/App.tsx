@@ -1,4 +1,5 @@
 import { RouteRobots } from "@/components/seo/RouteRobots";
+import { AppLoader } from "@/components/AppLoader";
 import { useEffect, lazy, Suspense } from "react";
 import { QueryClient, QueryCache, MutationCache, useQueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -17,7 +18,6 @@ import { captureSupabaseFailure } from "@/lib/sentry";
 import ScrollToTop from "@/components/ScrollToTop";
 import ActivityTracker from "@/components/ActivityTracker";
 import { ExpenseOutboxSync } from "@/hooks/useExpenseOutbox";
-import { Loader2 } from "lucide-react";
 
 // Eagerly loaded (critical path)
 import AuthCallback from "./pages/AuthCallback";
@@ -66,11 +66,7 @@ function RedirectWithQuery({ to }: { to: string }) {
 }
 
 function PageLoader() {
-  return (
-    <div className="flex h-screen w-screen items-center justify-center">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
+  return <AppLoader />;
 }
 
 const queryClient = new QueryClient({

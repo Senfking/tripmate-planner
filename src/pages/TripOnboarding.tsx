@@ -103,7 +103,7 @@ export default function TripOnboarding() {
     <div
       className="min-h-screen bg-white flex flex-col"
       style={{
-        paddingTop: "calc(var(--safe-top) + 4px)",
+        paddingTop: "calc(var(--safe-top) + 16px)",
       }}
     >
       {/* Top bar */}

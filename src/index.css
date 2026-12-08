@@ -46,56 +46,40 @@ html.dark, html.dark body, html.dark #root {
   background-color: hsl(176 30% 8%);
 }
 
-/* Phone app shell (AppLayout). The document stays still and #app-scroll
-   scrolls below a solid strip at the top, so nothing ever moves under the
-   iPhone clock and iOS 26 has nothing to blur there. See src/lib/appScroll.ts.
-   --safe-top is the top inset in-page headers should leave: the clock's height
-   normally, 0 inside the shell where the strip already covers it. */
+/* The top of the phone screen (see "iPhone status bar" in docs/DESIGN.md).
+   Screens run edge to edge: each screen's own header (the teal tab header,
+   the trip photo, a white section header) fills the area behind the iPhone
+   clock, and --safe-top is how far its content should sit below the clock.
+   It is the clock's height in installs that draw under the clock and 0 where
+   iOS starts the page below the clock. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
-  --app-top-strip: calc(env(safe-area-inset-top, 0px) + 16px);
 }
-/* Exactly below Tailwind's md (768px), with no gap at fractional widths. */
-@media not all and (min-width: 768px) {
-  html.app-shell,
-  html.app-shell body {
-    overscroll-behavior: none;
-  }
-  html.app-shell,
-  html.app-shell body,
-  html.app-shell #root {
-    min-height: 0;
-  }
-  .app-shell-root {
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
-  }
-  .app-shell-top {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: var(--app-top-strip);
-    z-index: 1;
-  }
-  .app-scroll {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: var(--app-top-strip);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
-    --safe-top: 0px;
-  }
-  /* The page box's own background is the strip colour, so a pull past the
-     top (iOS bounce) never shows a different colour under the strip. */
-  .app-scroll > .app-column {
-    min-height: 100%;
-    background-color: hsl(var(--background));
+
+/* Paints nothing, but iOS reads its background colour for the status bar in
+   home-screen installs (a fixed, full-width box over the top edge, taller
+   than 10px). AppLayout gives it the colour of whatever is at the top of the
+   screen, and replaces the element when that colour changes. */
+.status-bar-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  z-index: 45;
+  pointer-events: none;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Installed app, old installs that draw under the clock: iOS sizes the page
+   one status bar too short while the page is shorter than the screen, which
+   left a blank band at the bottom. Making the page at least screen-tall
+   avoids it (WebKit bug 301108). Harmless elsewhere: min() keeps it at the
+   screen height. */
+@media (display-mode: standalone) {
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
   }
 }
 
@@ -912,4 +896,71 @@ html { -webkit-tap-highlight-color: transparent; }
   .rx-scan-laser, .rx-viewfinder, .rx-panel-in, .rx-done-in,
   .rx-pop-in, .rx-shake, .rx-field-flash, .rx-fade-up, .rx-grow, .rx-reveal,
   .animate-slide-in { animation: none !important; }
+}
+
+/* ── Motion ─────────────────────────────────────────────────────────────
+   One easing for things arriving (iOS-like: fast start, long soft landing)
+   and short durations. Animations fill "backwards" only, never "both" or
+   "forwards": a transform left on a page box after its animation makes it
+   the containing block of position: fixed overlays inside it. */
+:root {
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Switching tabs (AppLayout): the tab header stays put, the content below it
+   rises in, block by block. */
+@keyframes page-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.page-in > * > :not(.tab-hero) {
+  animation: page-in 420ms var(--ease-arrive) backwards;
+}
+.page-in > * > :nth-child(2) { animation-delay: 40ms; }
+.page-in > * > :nth-child(3) { animation-delay: 80ms; }
+.page-in > * > :nth-child(4) { animation-delay: 120ms; }
+.page-in > * > :nth-child(n + 5) { animation-delay: 160ms; }
+
+/* Lists: the first rows rise in one after another. */
+.stagger-in > * {
+  animation: page-in 460ms var(--ease-arrive) backwards;
+}
+.stagger-in > :nth-child(2) { animation-delay: 45ms; }
+.stagger-in > :nth-child(3) { animation-delay: 90ms; }
+.stagger-in > :nth-child(4) { animation-delay: 135ms; }
+.stagger-in > :nth-child(5) { animation-delay: 180ms; }
+.stagger-in > :nth-child(6) { animation-delay: 225ms; }
+.stagger-in > :nth-child(n + 7) { animation-delay: 270ms; }
+
+/* Light drifting along the bottom of the tab header. It stays in the lower
+   half: the top of the header is flat status-bar teal (TabHeroHeader). */
+.tab-hero-glow {
+  background:
+    radial-gradient(40% 45% at 24% 100%, rgba(255, 255, 255, 0.13), transparent 72%),
+    radial-gradient(38% 50% at 80% 100%, rgba(94, 234, 212, 0.2), transparent 72%);
+  animation: tab-hero-drift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes tab-hero-drift {
+  from { transform: translate3d(-8%, 0, 0) scale(1); }
+  to { transform: translate3d(8%, 0, 0) scale(1.06); }
+}
+
+/* Trip photo: settles in from a slight zoom when the trip opens. */
+@keyframes hero-settle {
+  from { transform: scale(1.08); opacity: 0.6; }
+  to { transform: scale(1); opacity: 1; }
+}
+.hero-settle {
+  animation: hero-settle 1100ms var(--ease-arrive) backwards;
+}
+
+/* The trip title rises in just after the photo. */
+.hero-title-in {
+  animation: page-in 640ms var(--ease-arrive) 160ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in > * > *, .stagger-in > *, .hero-settle, .hero-title-in { animation: none !important; }
+  .tab-hero-glow { animation: none; }
 }

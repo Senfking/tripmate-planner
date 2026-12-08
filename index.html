@@ -25,7 +25,8 @@
     <meta name="author" content="Junto" />
     <meta name="application-name" content="Junto" />
     <link data-rh="true" rel="canonical" href="https://junto.pro/" />
-    <meta name="theme-color" content="#0f766e" />
+    <!-- Light, like the top of the app while it opens (src/lib/statusBar.ts sets it per screen). -->
+    <meta name="theme-color" content="#f6f7f9" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Junto" />
@@ -143,6 +144,32 @@
   </head>
 
   <body>
+    <!--
+      Opening animation. Only shows if the app takes more than a moment to
+      start (it fades in after 350ms); src/lib/bootSplash.ts fades it out once
+      the first screen is ready. AppLoader in src/App.tsx reuses these classes
+      for slow screen loads later on.
+    -->
+    <style>
+      .junto-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#f6f7f9;background-image:radial-gradient(55% 38% at 50% 47%,rgba(13,148,136,.11),rgba(13,148,136,0) 72%);opacity:0;pointer-events:none;animation:junto-splash-in .55s cubic-bezier(.22,1,.36,1) .35s forwards}
+      .junto-splash.is-leaving{animation:none;opacity:0;transition:opacity .32s ease}
+      .junto-splash.is-shown{animation:none;opacity:1}
+      .junto-splash__tile{position:relative;width:96px;height:96px;border-radius:22px;overflow:hidden;background:linear-gradient(135deg,#0f766e 0%,#0d9488 45%,#0891b2 100%);box-shadow:0 22px 44px -18px rgba(15,118,110,.65),0 2px 6px rgba(15,118,110,.18),inset 0 1px 0 rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;animation:junto-splash-breathe 2.8s ease-in-out .9s infinite}
+      .junto-splash__tile::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 50%,rgba(255,255,255,.05) 100%)}
+      .junto-splash__tile::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:60%;background:linear-gradient(105deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.38) 50%,rgba(255,255,255,0) 100%);transform:translateX(-140%) skewX(-12deg);animation:junto-splash-sheen 2.8s cubic-bezier(.65,0,.35,1) .9s infinite}
+      .junto-splash__word{position:relative;font:700 14px/1 Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.16em;margin-right:-.16em;color:#fff;background:linear-gradient(135deg,#ffffff 30%,#5eead4 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+      .junto-splash__bar{position:relative;width:88px;height:3px;border-radius:3px;background:rgba(15,118,110,.12);overflow:hidden}
+      .junto-splash__bar::after{content:"";position:absolute;top:0;bottom:0;width:42%;border-radius:3px;background:linear-gradient(90deg,#0d9488,#0891b2);animation:junto-splash-bar 1.3s cubic-bezier(.65,0,.35,1) infinite alternate}
+      @keyframes junto-splash-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+      @keyframes junto-splash-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+      @keyframes junto-splash-sheen{0%{transform:translateX(-140%) skewX(-12deg)}55%,100%{transform:translateX(260%) skewX(-12deg)}}
+      @keyframes junto-splash-bar{from{left:-42%}to{left:100%}}
+      @media (prefers-reduced-motion:reduce){.junto-splash__tile,.junto-splash__tile::after,.junto-splash__bar::after{animation:none}.junto-splash__tile::after{display:none}.junto-splash__bar::after{left:29%}}
+    </style>
+    <div id="boot-splash" class="junto-splash" aria-hidden="true">
+      <div class="junto-splash__tile"><span class="junto-splash__word">JUNTO</span></div>
+      <div class="junto-splash__bar"></div>
+    </div>
     <div id="root"></div>
     <noscript>
       <nav aria-label="Site">

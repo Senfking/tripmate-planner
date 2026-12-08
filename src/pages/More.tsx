@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { PageTopBar } from "@/components/PageTopBar";
 import { PaymentMethodsSheet } from "@/components/payments/PaymentMethodsSheet";
 import { useMyPaymentMethods } from "@/hooks/usePaymentMethods";
 import { paymentOptions } from "@/lib/paymentMethods";
@@ -804,11 +805,13 @@ const More = () => {
 
   return (
     <div className="flex-1 md:bg-muted/40">
-      <div className="min-h-dvh flex flex-col px-4 pt-2 pb-32 space-y-4 md:max-w-[640px] md:mx-auto md:px-8 md:pt-6">
-      {/* ── Back button ── */}
+      {/* Phones: back button and title in a bar under the clock */}
+      <PageTopBar title="Profile" onBack={back} />
+      <div className="min-h-dvh flex flex-col px-4 pt-0 pb-32 space-y-4 md:max-w-[640px] md:mx-auto md:px-8 md:pt-6">
+      {/* ── Back button (desktop; phones have it in the bar) ── */}
       <button
         onClick={back}
-        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors -mb-2"
+        className="hidden md:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors -mb-2"
       >
         <ArrowLeft className="h-4 w-4" />
         Back

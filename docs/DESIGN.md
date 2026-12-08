@@ -85,15 +85,19 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Empty states use the same idea at `h-10 w-10` with stroke 1.5, in teal, above the title. Never a tinted square, gradient tile or circle behind an icon; an icon that was white on a coloured tile takes that tile's colour.
 - **Feedback:** on phones, "Send feedback" lives on More (and error toasts offer "Send to support"). The floating side tab is desktop-only, because on phones it covered content on every screen.
 - **Toolbars:** one primary button, then at most one grouped control (e.g. filter and search in one pill). More options go in a sheet behind the primary button, not in a row of small icons.
-- **iPhone status bar (iOS 26):** iOS 26 blurs and tints whatever scrolls up under the clock of a home-screen app, so on phones nothing ever does.
-  - The document never scrolls on phones. `AppLayout` pins itself to the screen (`.app-shell-root`) and scrolls `#app-scroll`, which starts below a solid 16px strip (`.app-shell-top`). The strip and the html background are the screen's own light colour from `statusBarColorFor()`: white on trip sections, gray-50 on the trip builder, page grey elsewhere. Black clock on a light bar, like a native app.
-  - Nothing coloured touches the top edge. Teal headers (`TabHeroHeader`) and the trip home photo are cards with 16px margins (`mx-4`, rounded) that scroll away below the strip.
-  - Scroll code uses `src/lib/appScroll.ts` (`appScrollTop`, `appScrollTo`, `appScrollToElement`, `onAppScroll`), never `window.scrollY` / `window.scrollTo`, so it works with either scroller.
-  - In-page headers leave `var(--safe-top)` at the top, not `env(safe-area-inset-top)`: it is 0 inside the shell, where the strip already covers the clock. Full-screen overlays (`fixed inset-0`) keep `env()`.
-  - Don't leave a transform on a page wrapper after an animation (`animation-fill-mode: both` with a `translate`): the wrapper then becomes the box `position: fixed` overlays inside it cover. Use `backwards`.
-  - The AI plan (`TripResultsView`) also scrolls inside its own box on phones.
-  - `apple-mobile-web-app-status-bar-style` stays `default`. Older installs that draw under the clock (white clock text) get a teal band behind it.
-  - Check with `node scripts/ui-harness/status-bar.cjs`: on every main screen and phone size, the document stays still and the top strip's pixels never change while scrolling.
+- **iPhone status bar (iOS 26):** screens run edge to edge, top to bottom, like a native app. The status bar (behind the clock) always has the colour of what is at the top of the screen. Code: `src/lib/statusBar.ts`.
+  - iOS keeps the status-bar style an app was installed with, so there are two kinds of install. **Older installs** (`black-translucent`) draw the page under the clock. iOS lays a soft gradient in the page's `theme-color` over the top ~100pt: about 60% at the top, 40% at the bottom of the clock, gone ~38pt lower. It also picks the clock colour (white or black) from `theme-color`. **Newer installs** (`default`, set in index.html) start the page below the clock. iOS paints the bar solid in the colour of the fixed, full-width box it finds at the page's top edge: AppLayout's invisible `.status-bar-probe`.
+  - The one rule: **behind the clock, and ~60% of its height below it, there is only ever one flat colour, and it is the status bar's colour.** iOS's gradient is then invisible. Any other colour there shows as a band. The teal band over white pages, and the darker band over the lighter middle of the teal header, were both this.
+  - `AppLayout` sets `theme-color` and the probe from the header behind the clock (`useStatusBarHeader(color)`), or else the route's colour (`statusBarColorFor()`): page grey, white on trip sections, gray-50 on the trip builder. Never paint a colour behind the clock that differs from it.
+  - **Main tabs** (`TabHeroHeader`, built like an iOS large-title screen): a bar is pinned under the clock with the JUNTO wordmark and the avatar. At the top of the page it is clear. As the page scrolls it fills in with flat `STATUS_BAR_TEAL`, and once the big title has slid under it, it shows the title instead of the wordmark. Once the header has gone it rounds off and lifts. The header's own top is flat `STATUS_BAR_TEAL`. Its lighter teal and cyan glow sit in the lower half only, away from the clock.
+  - **Trip home:** the photo runs up behind the clock (dark status bar, `STATUS_BAR_PHOTO`), with a dark shade pinned to the top of the screen (`fixed`, lighter in older installs, where iOS adds its own). It stretches when pulled down, moves slower than the page, and turns into a solid light bar (trip name, share, settings) once it has scrolled away (`useHeroScroll`).
+  - **Trip sections:** the sticky white header covers the top. **Screens without a header** (Profile, New trip) use `PageTopBar`, a solid bar in the page colour that content slides under.
+  - Bars under the clock are solid, never translucent or blurred: content showing through would put a second colour behind the clock.
+  - No gradient at the top edge of the page in newer installs either. Where iOS's bar meets the page there is a hard edge, as in any app with a solid status bar. The photo's pinned shade is the one exception.
+  - In-page headers leave `var(--safe-top)` at the top (the clock's height in older installs, 0 in newer ones), not `env(safe-area-inset-top)`. Full-screen overlays (`fixed inset-0`) keep `env()`.
+  - Older installs on iOS 26 report a viewport short by the clock's height, which left a strip at the bottom (WebKit bug 301108). `html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))) }` in standalone mode makes the page at least as tall as the screen, and iOS then gives it the full screen.
+  - Don't leave a transform on a page wrapper after an animation (`animation-fill-mode: both` with a `translate`): the wrapper then becomes the box `position: fixed` bars inside it cover. Use `backwards`.
+  - Check with `node scripts/ui-harness/status-bar.cjs`. It renders the top of every main screen as the phone shows it, for both kinds of install and four phone sizes, at the top, part way down and further down, with iOS's gradient and clock drawn in. It fails on any band behind the clock.
 - **Loading:** skeletons, not spinners. Lists that refetch use `placeholderData: keepPreviousData` (see CLAUDE.md).
 - **Offline and pending sync:**
   - A row that only exists on the phone starts its subtitle with `CloudOff` + "Waiting to sync ·" (`text-foreground/70`). While sending: `RefreshCw` (`motion-safe:animate-spin`) + "Syncing ·". Refused: `CircleAlert` + "Couldn't sync ·" in `text-amber-600`.
@@ -112,8 +116,14 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
 
 - Animations must stay inside the element they belong to. For example, the receipt scan laser is clipped to the photo with `overflow-hidden`.
 - Push a screen: `.animate-slide-in` (28px from the right, 320ms, `cubic-bezier(0.32, 0.72, 0, 1)`, iOS's ease-out). Opening a row (expense, booking): `.rx-reveal` (6px drop-in, 280ms).
+- Things arriving use `--ease-arrive` (`cubic-bezier(0.22, 1, 0.36, 1)`), filled `backwards` only:
+  - Switching tabs: the content below the tab header rises in, block by block (`.page-in` on AppLayout's outlet). The header stays put.
+  - Opening a trip: the photo settles in from a slight zoom (`.hero-settle`), the title rises just after it (`.hero-title-in`), then the trip's blocks rise in one after another (`.stagger-in`).
+  - The tab header's light drifts slowly along its bottom (`.tab-hero-glow`, 16s).
+  - Scroll-linked: the trip photo moves at 60% of the page's speed and stretches when pulled down; the tab bar fills in with teal over the first 28px of scroll, and its title cross-fades with the wordmark.
+- Opening the app: if it takes more than ~350ms, the opening animation shows. It is the Home Screen icon, breathing, with a light sweeping across it, and a slim progress line (`#boot-splash` in index.html, `src/lib/bootSplash.ts`). `AppLoader` shows the same animation for later full-screen loads, so a slow start is one continuous animation, never a spinner after it.
 - Press feedback instead of iOS's grey tap flash (turned off globally): buttons `active:scale-[0.97]` (in `buttonVariants`), cards `active:scale-[0.98]`, list rows a background tint. Bottom nav icons dip to 90% on press; the active tab is just teal with a slightly heavier stroke, no circle behind it.
-- Respect `prefers-reduced-motion` for anything that loops. `.rx-*` classes and `.animate-slide-in` are off there, and press scales use `motion-reduce:`.
+- Respect `prefers-reduced-motion` for anything that loops. `.rx-*`, `.animate-slide-in`, `.page-in`, `.stagger-in`, the hero animations, the header glow and the opening animation's loops are off there, and press scales use `motion-reduce:`.
 
 ## Checking your work
 
