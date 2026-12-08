@@ -220,7 +220,8 @@ export default function TripHome() {
     setHeroEl(el);
     statusBarRef(el);
   }, [statusBarRef]);
-  const heroCompact = useHeroScroll(heroEl, heroMediaEl);
+  // Parallax and pull-to-stretch on the photo.
+  useHeroScroll(heroEl, heroMediaEl);
   const [heroLoaded, setHeroLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -669,73 +670,6 @@ export default function TripHome() {
         />
       )}
 
-      {/* ─── COMPACT BAR — pinned once the photo has scrolled away (phones) ─── */}
-      <div
-        aria-hidden={!heroCompact}
-        className={cn(
-          "fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background transition-[opacity,transform] duration-300 md:hidden",
-          heroCompact ? "opacity-100 translate-y-0" : "pointer-events-none -translate-y-2 opacity-0",
-        )}
-        style={{ paddingTop: "var(--safe-top)", transitionTimingFunction: "var(--ease-arrive)" }}
-      >
-        <div className="flex h-12 items-center gap-1 px-2">
-          <button
-            onClick={() => navigate("/app/trips")}
-            aria-label="My Trips"
-            tabIndex={heroCompact ? 0 : -1}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/80 transition-colors active:bg-muted"
-          >
-            <ArrowLeft className="h-5 w-5" strokeWidth={1.75} />
-          </button>
-          <p className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-tight text-foreground">
-            {primaryTripName}
-          </p>
-          <button
-            onClick={() => setShareInviteOpen(true)}
-            aria-label="Share & invite"
-            tabIndex={heroCompact ? 0 : -1}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors active:bg-muted"
-          >
-            <Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          </button>
-          <button
-            onClick={() => navigate(`/app/trips/${tripId}/admin`)}
-            aria-label="Trip settings"
-            tabIndex={heroCompact ? 0 : -1}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors active:bg-muted"
-          >
-            <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
-
-      {/* ─── TOP SHADE — keeps the clock and the buttons readable on any
-          photo. Pinned to the top of the screen (it stays while the photo
-          scrolls under it) and gone with the photo. Where iOS starts the
-          page below the clock (newer installs) it begins in the status
-          bar's own colour, so bar and photo meet without a line. Sits under
-          the buttons and the title, and under the content card. */}
-      <div
-        aria-hidden
-        className={cn(
-          "pointer-events-none fixed inset-x-0 top-0 z-[3] flex flex-col transition-opacity duration-300 md:hidden",
-          heroCompact ? "opacity-0" : "opacity-100",
-        )}
-      >
-        <div
-          style={{
-            height: "max(0px, calc(44px - var(--safe-top) * 1000))",
-            background: `linear-gradient(to bottom, ${STATUS_BAR_PHOTO}, rgba(11,16,20,0.32))`,
-          }}
-        />
-        <div
-          style={{
-            height: "calc(var(--safe-top) + 104px)",
-            background: "linear-gradient(to bottom, rgba(11,16,20,0.32) 0%, rgba(11,16,20,0.13) 45%, rgba(11,16,20,0.03) 75%, rgba(11,16,20,0) 100%)",
-          }}
-        />
-      </div>
-
       {/* ─── HERO PHOTO — full width, from the very top of the screen (behind
           the clock) down to the content card, which overlaps its bottom. */}
       <div
@@ -755,6 +689,10 @@ export default function TripHome() {
             onError={(e) => { e.currentTarget.src = DEFAULT_TRIP_PHOTO; }}
           />
         </div>
+        {/* Soft shade along the top, so the buttons stay readable on bright
+            photos. It scrolls away with the photo: nothing is pinned to the
+            top of the screen. */}
+        <div className="absolute inset-x-0 top-0 pointer-events-none" style={{ height: "calc(var(--safe-top) + 120px)", background: "linear-gradient(to bottom, rgba(11,16,20,0.30) 0%, rgba(11,16,20,0.12) 50%, rgba(11,16,20,0) 100%)" }} />
         {/* Bottom gradient — strong, tall fade so the overlaid title is always legible */}
         <div className="absolute inset-x-0 bottom-0 h-3/4 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.62) 28%, rgba(0,0,0,0.28) 58%, transparent 100%)" }} />
 

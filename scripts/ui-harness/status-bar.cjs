@@ -332,7 +332,9 @@ const opposite = (a, b) => {
             // iOS's gradient is invisible only over its own colour. Anything
             // else there shows as a band (a photo excepted: there it is the
             // shade that keeps the clock readable).
-            if (info.themeColor !== "#0b1014") {
+            // Only at the top of a screen: nothing is pinned under the clock,
+            // so scrolled content passes under iOS's own soft status bar.
+            if (state === "top" && info.themeColor !== "#0b1014") {
               const off = band.filter((c) => dist(theme, c) > 22);
               if (off.length) problems.push(`band: theme-color ${info.themeColor} over ${off.map((c) => `rgb(${c})`).join(", ")}`);
             }
