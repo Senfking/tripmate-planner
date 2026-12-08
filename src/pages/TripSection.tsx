@@ -251,7 +251,7 @@ export default function TripSection() {
       {/* Runs up behind the iPhone clock; white, like the status bar there
           (src/lib/statusBar.ts). */}
       <header
-        className="sticky top-0 z-40 border-b border-border/70 bg-card px-4 pb-3 md:hidden"
+        className="relative z-10 border-b border-border/70 bg-card px-4 pb-3 md:hidden"
         style={{ paddingTop: "calc(var(--safe-top) + 8px)" }}
       >
         <div className="flex items-center gap-1">
