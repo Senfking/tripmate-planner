@@ -159,6 +159,7 @@ function normalizeReceiptPayload(payload: any) {
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 const RECEIPT_CATEGORIES = ["food", "transport", "accommodation", "activities", "shopping", "other"] as const;
+const TRAVEL_KINDS = ["flight", "transport", "hotel", "activity"] as const;
 
 const SYSTEM_PROMPT = `You are a precise receipt and invoice reader for a group travel expense app.
 Rules:
@@ -170,7 +171,10 @@ Rules:
 - Extract every printed line as its own line item. Never merge lines, even if two lines show the same product.
 - Include tax, service charge and fee lines as separate line items.
 - Booking confirmations, invoices and digital receipts (PDF or screenshot) count as receipts.
-- If the file is clearly not a receipt, invoice or booking confirmation, set is_receipt to false.`;
+- If the file is clearly not a receipt, invoice or booking confirmation, set is_receipt to false.
+- "date" is when the money was paid. A ticket or booking also has travel dates: put those in "travel", never in "date".
+- Fill "travel" only for tickets and bookings: flights, trains, buses, ferries, hotel or rental stays, event or tour tickets. One entry per flight leg (a return trip is two legs), per stay, per event. Use exactly the dates, times, places and codes printed; leave a field null rather than guess.
+- Leave "travel" empty for ordinary purchases: meals, shopping, a taxi or ride paid on the spot.`;
 
 const RECEIPT_TOOL = {
   name: "record_receipt",
@@ -178,7 +182,7 @@ const RECEIPT_TOOL = {
   input_schema: {
     type: "object",
     additionalProperties: false,
-    required: ["is_receipt", "title", "amount", "currency", "date", "category", "notes", "line_items"],
+    required: ["is_receipt", "title", "amount", "currency", "date", "category", "notes", "line_items", "travel"],
     properties: {
       is_receipt: { type: "boolean", description: "False only if the file is clearly not a receipt, invoice or booking confirmation." },
       title: { type: ["string", "null"], description: "Merchant or business name only. No table/order numbers or codes." },
@@ -199,6 +203,29 @@ const RECEIPT_TOOL = {
             quantity: { type: "number", description: "Units on this printed line (default 1)." },
             unit_price: { type: ["number", "null"], description: "Price per unit, or null if not shown." },
             total_price: { type: "number", description: "Full printed line total, never the per-unit price. '2 NASI GORENG 100,000' => quantity 2, unit_price 50000, total_price 100000." },
+          },
+        },
+      },
+      travel: {
+        type: "array",
+        description: "Tickets and bookings only: one entry per flight leg, train/bus/ferry ride, hotel stay or event. Empty for ordinary purchases.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["kind", "title", "provider", "reference", "number", "from", "to", "date", "end_date", "depart_time", "arrive_time", "arrives_next_day"],
+          properties: {
+            kind: { type: "string", enum: [...TRAVEL_KINDS] },
+            title: { type: ["string", "null"], description: "Hotel, event or tour name; for flights the airline and flight number (e.g. 'Bangkok Airways PG123')." },
+            provider: { type: ["string", "null"], description: "Airline, operator, hotel chain or ticket seller." },
+            reference: { type: ["string", "null"], description: "Booking reference / PNR / confirmation code." },
+            number: { type: ["string", "null"], description: "Flight, train or bus number (e.g. 'PG123')." },
+            from: { type: ["string", "null"], description: "Departure city with airport code when printed, e.g. 'Bangkok (BKK)'." },
+            to: { type: ["string", "null"], description: "Arrival city with airport code when printed, e.g. 'Koh Samui (USM)'. For a stay or event: its city or address." },
+            date: { type: ["string", "null"], description: "Travel date as YYYY-MM-DD: departure date, check-in date or event date. Never the purchase date." },
+            end_date: { type: ["string", "null"], description: "Check-out date or last event day as YYYY-MM-DD. Null for a single flight leg." },
+            depart_time: { type: ["string", "null"], description: "Local departure or start time as HH:MM (24h)." },
+            arrive_time: { type: ["string", "null"], description: "Local arrival time as HH:MM (24h)." },
+            arrives_next_day: { type: ["boolean", "null"], description: "True when the leg lands on a later day than it departs (e.g. '+1')." },
           },
         },
       },
@@ -239,7 +266,40 @@ function validateReceipt(raw: Record<string, any>) {
     category: RECEIPT_CATEGORIES.includes(raw.category) ? raw.category : "other",
     notes: str(raw.notes),
     line_items: Array.isArray(raw.line_items) ? raw.line_items.filter((i: any) => i && typeof i === "object") : [],
+    travel: validateTravel(raw.travel),
   };
+}
+
+/** Travel segments from a ticket: keep only well-formed entries with a date. */
+function validateTravel(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const day = (v: unknown) => {
+    const s = text(v, 10);
+    return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
+  };
+  const time = (v: unknown) => {
+    const s = text(v, 5);
+    return s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null;
+  };
+  return raw
+    .filter((t: any) => t && typeof t === "object" && (TRAVEL_KINDS as readonly string[]).includes(t.kind))
+    .map((t: any) => ({
+      kind: t.kind as typeof TRAVEL_KINDS[number],
+      title: text(t.title, 200),
+      provider: text(t.provider, 200),
+      reference: text(t.reference, 120),
+      number: text(t.number, 20),
+      from: text(t.from, 200),
+      to: text(t.to, 200),
+      date: day(t.date),
+      end_date: day(t.end_date),
+      depart_time: time(t.depart_time),
+      arrive_time: time(t.arrive_time),
+      arrives_next_day: t.arrives_next_day === true,
+    }))
+    .filter((t) => t.date || t.end_date)
+    .slice(0, 8);
 }
 
 Deno.serve(async (req) => {

@@ -53,6 +53,19 @@ node scripts/ui-harness/status-bar.cjs ui-shots
 DEVICES="iPhone 16" node scripts/ui-harness/status-bar.cjs ui-shots
 ```
 
+## Scanned ticket to itinerary
+
+`ticket-to-itinerary.cjs` scans a stubbed return flight ticket in Add expense and saves it: the expense keeps the purchase date, two flight bookings are created on the travel dates with the photo, the itinerary toast names the first flight, and the expense links to it. The database trigger that adds itinerary items is simulated in the script.
+
+## Entry requirements
+
+`entry-requirements.cjs` enters Thailand on a German passport with the AI answer stubbed the way it came back for a real user (no visa, no arrival card). It checks the TDAC shows up as a to-do on the trip page and in Bookings, the banner opens Visa & entry on it, "Fill in online" goes to the official site, and "Done" clears it everywhere.
+
+```bash
+node scripts/ui-harness/ticket-to-itinerary.cjs ui-shots
+DEVICE="iPhone SE (3rd gen)" node scripts/ui-harness/entry-requirements.cjs ui-shots
+```
+
 ## Options
 
 `openApp` takes these options:
@@ -66,6 +79,8 @@ DEVICES="iPhone 16" node scripts/ui-harness/status-bar.cjs ui-shots
 | `device` | Playwright device name, or `"iPhone Air"` (added in `harness.cjs`). `PHONE_SIZES` lists every current iPhone width, 375 to 440, for size sweeps | iPhone 14 |
 | `scale` | device pixel scale. Use 2 for screenshots people will see | 1 |
 | `fixtures` | per-table overrides | none |
+| `profile` | extra fields on the signed-in profile, e.g. `{ nationality_iso: "DE" }` | none |
+| `functions` | edge function replies by name: JSON, or `(body) => JSON`. Others answer `{}` | none |
 
 ## Limits
 

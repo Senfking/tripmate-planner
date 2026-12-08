@@ -77,6 +77,13 @@ CORE RULES — these are not suggestions
    - Australia: ETA / eVisitor (https://immi.homeaffairs.gov.au)
    - EU/Schengen: ETIAS (rolling out — hedge appropriately)
    - Various: e-Visa portals
+   Mandatory digital arrival cards count too, even when no visa is needed. They are easy to miss and travellers get turned back or delayed without them. Examples:
+   - Thailand: Thailand Digital Arrival Card (TDAC) (https://tdac.immigration.go.th), within 3 days before arrival, for all non-Thai nationals
+   - Singapore: SG Arrival Card (https://eservices.ica.gov.sg/sgarrivalcard/), within 3 days before arrival
+   - Malaysia: Malaysia Digital Arrival Card (MDAC) (https://imigresen-online.imi.gov.my/mdac/main), within 3 days before arrival (Singapore citizens exempt)
+   - Philippines: eTravel (https://etravel.gov.ph), within 72 hours before arrival
+   - Indonesia: All Indonesia arrival card (https://allindonesia.imigrasi.go.id)
+   If a visa-free traveller still needs an arrival card, the summary must say so plainly ("No visa is typically needed, but the TDAC must be completed before arrival"), and the card goes in documents_needed with mandatory: true.
    If relevant, populate entry_form_required with type and url. If not relevant, set it to null.
 
 6. Documents needed should always include the passport (mandatory: true) and any visa / ETA / vaccination cert that applies. Be specific where possible — onward ticket, proof of funds, yellow fever certificate when arriving from endemic regions, etc. Each item gets a one-sentence description.
@@ -133,7 +140,7 @@ const ENTRY_REQUIREMENTS_TOOL = {
       entry_form_required: {
         type: ["object", "null"],
         description:
-          "Pre-arrival authorisation (ESTA, ETA, eTA, ETIAS, e-Visa). Set to null if none applies.",
+          "Pre-arrival authorisation or mandatory arrival card (ESTA, ETA, eTA, ETIAS, e-Visa, TDAC, SG Arrival Card, MDAC, eTravel). Set to null if none applies.",
         properties: {
           type: { type: "string" },
           url: { type: "string" },
@@ -206,8 +213,12 @@ function normalizeIso(s: string): string {
   return s.trim().toUpperCase();
 }
 
+// Bump CACHE_VERSION when the prompt changes in a way old answers miss
+// (v2: arrival cards like Thailand's TDAC). Old rows expire on their own.
+const CACHE_VERSION = "v2";
+
 function buildCacheKey(nationality: string, destination: string, purpose: string): string {
-  return `${normalizeIso(nationality)}|${normalizeIso(destination)}|${purpose.toLowerCase()}`;
+  return `${CACHE_VERSION}|${normalizeIso(nationality)}|${normalizeIso(destination)}|${purpose.toLowerCase()}`;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Pencil, Trash2, GripVertical, MapPin, AlertTriangle, Clock, MessageCircle, ChevronDown, Receipt } from "lucide-react";
+import { Pencil, Trash2, GripVertical, MapPin, AlertTriangle, Clock, MessageCircle, ChevronDown, Receipt, Ticket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSortable } from "@dnd-kit/sortable";
@@ -217,6 +217,20 @@ export function ItineraryItemCard({
                   <MessageCircle className="h-2.5 w-2.5" />
                   {commentCount}
                 </span>
+              )}
+              {item.source_attachment_id && (
+                <button
+                  className="inline-flex items-center gap-0.5 shrink-0 hover:text-muted-foreground transition-colors"
+                  data-action
+                  aria-label="Open the booking"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/app/trips/${tripId}/bookings`);
+                  }}
+                >
+                  <Ticket className="h-2.5 w-2.5" />
+                  Booking
+                </button>
               )}
               {expenseTotal && (
                 <button

@@ -1,13 +1,21 @@
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { ensureFreshSession, forceRefreshSession } from "@/lib/sessionRefresh";
 import { toast } from "sonner";
+import { withVerifiedEntryForm } from "@/lib/entryForms";
 
 export interface EntryRequirementDoc {
   name: string;
   description?: string;
   mandatory: boolean;
+  /** Official page to fill it in (verified forms only). */
+  url?: string;
+  /** When to do it, e.g. "Within 3 days before you arrive · free". */
+  when?: string;
+  /** From the verified list in src/lib/entryForms.ts, not the AI. */
+  verified?: boolean;
 }
 
 export interface EntryRequirementsResult {
@@ -38,9 +46,22 @@ export interface EntryReqAck {
 interface UseArgs {
   tripId: string;
   enabled: boolean;
+  /** Trip destination; with nationalities, adds verified arrival cards. */
+  destinationIso?: string | null;
+  /** The traveller's passports (ISO codes). */
+  nationalities?: (string | null | undefined)[];
 }
 
-export function useEntryRequirements({ tripId, enabled }: UseArgs) {
+export function useEntryRequirements({ tripId, enabled, destinationIso, nationalities }: UseArgs) {
+  // The AI answer is cached as is; the verified arrival card (TDAC, SG
+  // Arrival Card, ...) is layered on top when read, so a fix to the list
+  // reaches everyone without waiting for the AI cache to expire.
+  const natsKey = (nationalities ?? []).filter(Boolean).join(",");
+  const select = useCallback(
+    (data: EntryRequirementsResult) =>
+      withVerifiedEntryForm(data, destinationIso, natsKey ? natsKey.split(",") : []),
+    [destinationIso, natsKey],
+  );
   return useQuery({
     queryKey: ["entry-requirements", tripId],
     queryFn: async (): Promise<EntryRequirementsResult> => {
@@ -64,6 +85,7 @@ export function useEntryRequirements({ tripId, enabled }: UseArgs) {
     enabled: !!tripId && enabled,
     staleTime: 1000 * 60 * 60, // 1h
     retry: 1,
+    select,
   });
 }
 

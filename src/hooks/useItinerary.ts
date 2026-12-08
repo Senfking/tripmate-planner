@@ -21,6 +21,9 @@ export interface ItineraryItem {
   created_at: string;
   updated_at: string;
   created_by: string;
+  /** Set when the item was made from a booking (database trigger). */
+  source_attachment_id?: string | null;
+  source_slot?: string | null;
 }
 
 export function useItinerary(tripId: string) {

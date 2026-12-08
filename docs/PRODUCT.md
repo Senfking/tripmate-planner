@@ -28,7 +28,7 @@ Most people use it from the iPhone home screen. Design and test for 375px wide s
 | Step | What the user does | Key code |
 | --- | --- | --- |
 | Add expense | Opens the add-expense form or quick add, then sets amount, currency, who paid and who it was for. Works with no signal: the expense waits on the phone and syncs later | `src/components/expenses/ExpenseFormModal.tsx`, `QuickAddExpense.tsx`, `src/hooks/useExpenses.ts`, `src/lib/expenseOutbox.ts` |
-| Scan receipt | Takes a photo. The `scan-receipt` edge function extracts the merchant, total and line items | `ReceiptScanPanel.tsx`, `src/lib/expenseLineItems.ts`, `supabase/functions/scan-receipt` |
+| Scan receipt | Takes a photo. The `scan-receipt` edge function extracts the merchant, total and line items. A ticket or booking (flight, train, hotel, event) also comes back as travel legs: saving the expense creates one booking per leg with the photo, on the travel date, not the purchase date | `ReceiptScanPanel.tsx`, `src/lib/expenseLineItems.ts`, `src/lib/scannedTravel.ts`, `supabase/functions/scan-receipt` |
 | Split | Picks who it was for ("Everyone", "Only me", "Only Sam" or any mix) and a split mode: equal (the default, also after a scan), shares, percent, custom amounts, or by item (offered after a scan, never forced). "Edit" on an expense opens the same form, so all of this can be changed later. Receipt expenses with items are still edited in place on the card | `ExpenseFormModal.tsx`, `ItemSplitPanel.tsx`, `LineItemClaimList.tsx` |
 | Currencies | Nothing to do: each expense keeps the exchange rate from when it was entered (`fx_rate`, `fx_base`, `settle_rate`, `settle_currency`), and the trip has one settlement currency | `refresh-exchange-rates` function, `exchange_rate_cache` (only EUR, USD and GBP bases; see CLAUDE.md) |
 | Balances | Checks who is up and who is down. The audit sheet explains each number | `BalancesSummary.tsx`, `BalanceAuditSheet.tsx`, `src/lib/settlementCalc.ts` |
@@ -69,6 +69,11 @@ Other parts of the app still need to keep working but aren't a focus:
 - Amounts use the UI font (IBM Plex Sans) with `tabular-nums`, not a monospace font.
 - Amount inputs show thousands separators.
 
+**Bookings, itinerary and entry**
+- Every shared booking with a date is on the itinerary automatically. A database trigger (`sync_booking_to_itinerary`, migration `20261208120000_bookings_feed_itinerary.sql`) creates and updates the items for every way a booking is added; items carry `source_attachment_id` and disappear with the booking or when it is made private. No "add to itinerary?" prompt: a toast says where it landed, with "View".
+- Entry: "no visa needed" is never shown as "all clear" while an arrival card is required. Verified arrival cards (Thailand TDAC, SG Arrival Card, Malaysia MDAC, Philippines eTravel, All Indonesia) live in `src/lib/entryForms.ts` and are merged into the AI answer, because the AI misses them. Update that file when a country changes its rules.
+- Required entry items are a to-do list in Bookings (Fill in online, Upload, Done). The Bookings banner and the trip page's Travellers card count only what's still to do.
+
 **Trips and payments**
 - Trip dates and the end/reopen actions sit behind the date chip on the trip home and in the trip settings.
 - Payment details are visible to the owner and to anyone who shares a trip with them (RLS: `shares_trip_with`).
@@ -86,6 +91,8 @@ Other parts of the app still need to keep working but aren't a focus:
    - One tap. No automated reminders.
 
 ## Shipped
+
+- **Tickets land in the itinerary, entry to-dos, date picker** (Dec 2026). Scanning a flight ticket as an expense now creates the flight bookings on the travel dates, and every booking shows up in the itinerary by itself (existing bookings were backfilled). Entering Thailand shows the TDAC arrival card as a required to-do with a link to the official site; the Bookings banner opens it directly. The expense date chip opens a real calendar (month and year can be changed). Also fixed: pop-ups inside sheets (calendar, currency list, menus) opened behind the sheet; saving while a scanned amount was still counting up saved the wrong amount. Checks: `scripts/ui-harness/ticket-to-itinerary.cjs`, `entry-requirements.cjs`.
 
 - **Add expenses with no signal** (Dec 2026). New expenses save on the phone first and sync automatically; client-generated ids make retries safe. Receipt photos are kept and uploaded later, without the scan. Pending expenses show "Waiting to sync" and the balance card says they're included. See "Offline" under decisions. The trip home's money card counts unsynced expenses too.
 - **Polish: iPhone status bar and icon tiles** (Dec 2026). The app uses iOS's normal status bar, coloured to match each screen, which removes the iOS 26 blur under the clock. Row icons are colour-tinted tiles, one colour per kind of thing, shared by Expenses, Bookings and the trip home. Bookings has one "Add booking" button that opens a sheet (upload, photo, type it in, keep private). Conventions in `docs/DESIGN.md`.
