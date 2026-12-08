@@ -2129,6 +2129,8 @@ export type Database = {
         Args: { _plan_id: string; _slug: string }
         Returns: Json
       }
+      booking_parse_date: { Args: { _v: string }; Returns: string }
+      booking_parse_time: { Args: { _v: string }; Returns: string }
       bump_ai_usage_counter: {
         Args: { _endpoint: string; _user_id: string; _window: string }
         Returns: number
@@ -2292,6 +2294,10 @@ export type Database = {
       sum_places_spend_last_day: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      sync_booking_to_itinerary: {
+        Args: { _attachment_id: string; _only_within_trip?: boolean }
+        Returns: undefined
       }
       update_member_role: {
         Args: { _new_role: string; _target_user_id: string; _trip_id: string }
