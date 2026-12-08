@@ -223,9 +223,10 @@ function HeroCard({ trip }: { trip: EnrichedTrip }) {
                 </Avatar>
               ))}
             </div>
-            {memberCount > 0 && (
+            {/* Only the people the faces don't already show */}
+            {memberCount > visibleMembers.length && (
               <span className="text-[11px] text-white/70 font-medium">
-                {memberCount}
+                {visibleMembers.length > 0 ? `+${memberCount - visibleMembers.length}` : memberCount}
               </span>
             )}
           </div>
@@ -793,7 +794,7 @@ export default function TripList() {
   if (isLoading) {
     return (
       <div className="min-h-dvh bg-background">
-        <TabHeroHeader title="Your trips" subtitle="Loading…" />
+        <TabHeroHeader title="Your trips" compactTitle="Trips" subtitle="Loading…" />
         <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 pt-4 mt-4">
           <div className="h-[320px] rounded-3xl skeleton-shimmer" style={{ opacity: 0.1 }} />
           <div className="h-[160px] rounded-2xl skeleton-shimmer" style={{ opacity: 0.1, animationDelay: "150ms" }} />
@@ -832,7 +833,7 @@ export default function TripList() {
     const friendlySubtitle = "A blank canvas — let's plan something good.";
     return (
       <div className="relative min-h-dvh flex flex-col bg-background">
-        <TabHeroHeader title={greeting} subtitle={friendlySubtitle} pills={tripsPills} />
+        <TabHeroHeader title={greeting} compactTitle="Trips" subtitle={friendlySubtitle} pills={tripsPills} />
 
         <EmptyTripsHome
           displayName={profile?.display_name}
@@ -870,7 +871,7 @@ export default function TripList() {
 
   return (
     <div className="relative min-h-dvh flex flex-col bg-background">
-      <TabHeroHeader title={greeting} subtitle={subtitle} pills={tripsPills} />
+      <TabHeroHeader title={greeting} compactTitle="Trips" subtitle={subtitle} pills={tripsPills} />
 
       {/* Desktop greeting + new-trip entry */}
       <DesktopGreetingHeader

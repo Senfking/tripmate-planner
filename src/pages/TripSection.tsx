@@ -248,18 +248,23 @@ export default function TripSection() {
   return (
     <div className="flex flex-col min-h-dvh animate-slide-in bg-background">
       {/* Mobile section header - hidden on desktop where the root DesktopHeader is visible */}
-      <header className="sticky top-0 z-40 bg-card border-b px-4 pb-3 pt-0.5 md:hidden">
+      {/* Runs up behind the iPhone clock; white, like the status bar there
+          (src/lib/statusBar.ts). */}
+      <header
+        className="sticky top-0 z-40 border-b border-border/70 bg-card px-4 pb-3 md:hidden"
+        style={{ paddingTop: "calc(var(--safe-top) + 8px)" }}
+      >
         <div className="flex items-center gap-1">
           <button
             onClick={() => navigate(`/app/trips/${tripId}`)}
-            className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
+            className="-ml-1 flex items-center gap-1 rounded-full py-1 pl-1 pr-2 text-muted-foreground transition-colors hover:text-foreground active:bg-muted"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             <span className="text-sm truncate max-w-[160px]">Trip Dashboard</span>
           </button>
           <LiveIndicator status={connectionStatus} />
         </div>
-        <h1 className="text-lg font-bold text-foreground mt-1">{SECTION_TITLES[section]}</h1>
+        <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">{SECTION_TITLES[section]}</h1>
       </header>
 
       {/* Desktop: breadcrumb row */}

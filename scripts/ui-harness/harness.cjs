@@ -115,6 +115,9 @@ function matches(row, params) {
  * @param {object} [opts.fixtures] Per-table overrides
  * @param {object} [opts.profile]  Extra fields on the signed-in profile, e.g. { nationality_iso: "DE" }
  * @param {object} [opts.functions] Edge function replies by name: JSON, or (body) => JSON. Others answer {}.
+ * @param {{top:number,bottom:number}} [opts.safeArea] iPhone safe-area insets in px (env(safe-area-inset-*)), e.g. { top: 62, bottom: 34 }
+ * @param {boolean} [opts.standalone] Ask Chromium to match `display-mode: standalone`, as in the installed app (ignored by some Chromium builds)
+ * @param {string} [opts.photo] Local image served for every photo URL (or env HARNESS_PHOTO)
  */
 async function openApp(opts = {}) {
   const {
@@ -141,6 +144,16 @@ async function openApp(opts = {}) {
     JSON.stringify({ access_token: jwt, token_type: "bearer", expires_in: 86400 * 30, expires_at: exp, refresh_token: "r", user }),
   ]);
   const page = await context.newPage();
+  if (opts.safeArea || opts.standalone) {
+    const cdp = await context.newCDPSession(page);
+    if (opts.safeArea) {
+      const { top = 0, bottom = 0, left = 0, right = 0 } = opts.safeArea;
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left, right } });
+    }
+    if (opts.standalone) {
+      await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "display-mode", value: "standalone" }] }).catch(() => {});
+    }
+  }
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
@@ -209,6 +222,15 @@ async function openApp(opts = {}) {
     return reply(data == null ? [] : [data]);
   });
   await page.route("**/realtime/**", (r) => r.abort());
+  // Photos (trip covers, place images) come from hosts the sandbox can't
+  // reach. With a local photo they all show that one, so headers can be
+  // judged with a real image behind them.
+  const photo = opts.photo || process.env.HARNESS_PHOTO;
+  if (photo && fs.existsSync(photo)) {
+    const body = fs.readFileSync(photo);
+    const contentType = /\.png$/i.test(photo) ? "image/png" : "image/jpeg";
+    await page.route(/^https:\/\/(images\.unsplash\.com|[^/]+\.supabase\.co\/storage\/v1\/object)\//, (r) => r.fulfill({ status: 200, contentType, body }));
+  }
 
   await page.goto(`${baseUrl}${path}`, { waitUntil: "networkidle" }).catch(() => {});
   await page.waitForTimeout(1500);

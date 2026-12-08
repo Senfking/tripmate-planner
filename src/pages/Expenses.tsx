@@ -1,4 +1,5 @@
 import { useGlobalExpenses } from "@/hooks/useGlobalExpenses";
+import { DEFAULT_TRIP_PHOTO } from "@/lib/tripPhoto";
 import { Link } from "react-router-dom";
 import { Wallet, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/settlementCalc";
@@ -176,27 +177,29 @@ const Expenses = () => {
               <Link
                 key={trip.tripId}
                 to={`/app/trips/${trip.tripId}/expenses`}
-                className="group block rounded-2xl overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.08)] active:opacity-80 transition-opacity duration-150"
+                className="group block rounded-2xl overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-transform duration-200 ease-out active:scale-[0.98] motion-reduce:active:scale-100"
               >
-                {/* Photo header */}
-                <div className="relative h-[72px] overflow-hidden">
+                {/* Photo header: the photo keeps its colour; a shade rises
+                    from the bottom only, under the name (like the trip cards). */}
+                <div className="relative h-[84px] overflow-hidden bg-[#0f766e]">
                   <img
                     src={trip.photoUrl}
                     alt=""
                     className="absolute inset-0 h-full w-full object-cover"
                     loading="lazy"
+                    onError={(e) => { e.currentTarget.src = DEFAULT_TRIP_PHOTO; }}
                   />
                   <div
                     className="absolute inset-0"
                     style={{
-                      background: "linear-gradient(to right, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 100%)",
+                      background: "linear-gradient(to top, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.24) 55%, rgba(0,0,0,0) 100%)",
                     }}
                   />
-                  <div className="relative z-10 flex items-center justify-between h-full px-4">
-                    <p className="text-[15px] font-bold text-white truncate">
+                  <div className="relative z-10 flex items-end justify-between h-full px-4 pb-3">
+                    <p className="text-[16px] font-semibold tracking-tight text-white truncate" style={{ textShadow: "0 1px 8px rgba(0,0,0,0.35)" }}>
                       {trip.tripName}
                     </p>
-                    <ChevronRight className="h-4 w-4 text-white/50 shrink-0" />
+                    <ChevronRight className="h-4 w-4 text-white/70 shrink-0" />
                   </div>
                 </div>
 

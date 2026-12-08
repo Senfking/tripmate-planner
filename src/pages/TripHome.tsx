@@ -28,6 +28,8 @@ import { resolvePhoto, DEFAULT_TRIP_PHOTO } from "@/lib/tripPhoto";
 import { useTripCoverUrl } from "@/hooks/useTripCoverUrl";
 import { expectAffectedRows } from "@/lib/safeMutate";
 import { cn } from "@/lib/utils";
+import { STATUS_BAR_PHOTO, useStatusBarHeader } from "@/lib/statusBar";
+import { useHeroScroll } from "@/hooks/useHeroScroll";
 import { StatusChip, type ChipTone } from "@/components/ui/StatusChip";
 import { TripResultsView } from "@/components/trip-results/TripResultsView";
 import type { AITripResult } from "@/components/trip-results/useResultsState";
@@ -209,7 +211,17 @@ export default function TripHome() {
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const { updateDates: updateTripDates, endTrip, reopenTrip } = useTripLifecycle(tripId);
-  const heroRef = useRef<HTMLDivElement>(null);
+  // The trip photo runs up behind the iPhone clock; the status bar goes dark
+  // with it while it is there (src/lib/statusBar.ts).
+  const [heroEl, setHeroEl] = useState<HTMLDivElement | null>(null);
+  const [heroMediaEl, setHeroMediaEl] = useState<HTMLDivElement | null>(null);
+  const statusBarRef = useStatusBarHeader(STATUS_BAR_PHOTO);
+  const heroRef = useCallback((el: HTMLDivElement | null) => {
+    setHeroEl(el);
+    statusBarRef(el);
+  }, [statusBarRef]);
+  const heroCompact = useHeroScroll(heroEl, heroMediaEl);
+  const [heroLoaded, setHeroLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const coverImagePath = (trip as any)?.cover_image_path as string | null;
@@ -657,27 +669,100 @@ export default function TripHome() {
         />
       )}
 
-      {/* ─── HERO PHOTO — title and card both overlap the image so rounded corners never expose page background. */}
+      {/* ─── COMPACT BAR — pinned once the photo has scrolled away (phones) ─── */}
+      <div
+        aria-hidden={!heroCompact}
+        className={cn(
+          "fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background transition-[opacity,transform] duration-300 md:hidden",
+          heroCompact ? "opacity-100 translate-y-0" : "pointer-events-none -translate-y-2 opacity-0",
+        )}
+        style={{ paddingTop: "var(--safe-top)", transitionTimingFunction: "var(--ease-arrive)" }}
+      >
+        <div className="flex h-12 items-center gap-1 px-2">
+          <button
+            onClick={() => navigate("/app/trips")}
+            aria-label="My Trips"
+            tabIndex={heroCompact ? 0 : -1}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/80 transition-colors active:bg-muted"
+          >
+            <ArrowLeft className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+          <p className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-tight text-foreground">
+            {primaryTripName}
+          </p>
+          <button
+            onClick={() => setShareInviteOpen(true)}
+            aria-label="Share & invite"
+            tabIndex={heroCompact ? 0 : -1}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors active:bg-muted"
+          >
+            <Share2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </button>
+          <button
+            onClick={() => navigate(`/app/trips/${tripId}/admin`)}
+            aria-label="Trip settings"
+            tabIndex={heroCompact ? 0 : -1}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground/70 transition-colors active:bg-muted"
+          >
+            <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </button>
+        </div>
+      </div>
+
+      {/* ─── TOP SHADE — keeps the clock and the buttons readable on any
+          photo. Pinned to the top of the screen (it stays while the photo
+          scrolls under it) and gone with the photo. Where iOS starts the
+          page below the clock (newer installs) it begins in the status
+          bar's own colour, so bar and photo meet without a line. Sits under
+          the buttons and the title, and under the content card. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none fixed inset-x-0 top-0 z-[3] flex flex-col transition-opacity duration-300 md:hidden",
+          heroCompact ? "opacity-0" : "opacity-100",
+        )}
+      >
+        <div
+          style={{
+            height: "max(0px, calc(44px - var(--safe-top) * 1000))",
+            background: `linear-gradient(to bottom, ${STATUS_BAR_PHOTO}, rgba(11,16,20,0.32))`,
+          }}
+        />
+        <div
+          style={{
+            height: "calc(var(--safe-top) + 104px)",
+            background: "linear-gradient(to bottom, rgba(11,16,20,0.32) 0%, rgba(11,16,20,0.13) 45%, rgba(11,16,20,0.03) 75%, rgba(11,16,20,0) 100%)",
+          }}
+        />
+      </div>
+
+      {/* ─── HERO PHOTO — full width, from the very top of the screen (behind
+          the clock) down to the content card, which overlaps its bottom. */}
       <div
         ref={heroRef}
-        className="relative overflow-hidden max-md:mx-4 max-md:rounded-[28px] max-md:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.35)] md:w-full"
-        style={{ height: "clamp(260px, 32vh, 300px)" }}
+        className="relative w-full"
+        style={{ height: "calc(var(--safe-top) + clamp(280px, 40vh, 360px))", overflowX: "clip" }}
       >
-        <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #0D9488, #0369a1)" }} />
-        <img
-          src={coverPhoto}
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover"
-          onError={(e) => { e.currentTarget.src = DEFAULT_TRIP_PHOTO; }}
-        />
+        {/* Photo layer: settles in from a slight zoom, moves slower than the
+            page, and stretches when pulled down (useHeroScroll). */}
+        <div ref={setHeroMediaEl} className="absolute inset-0 origin-bottom will-change-transform">
+          <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #0D9488, #0369a1)" }} />
+          <img
+            src={coverPhoto}
+            alt=""
+            className={cn("absolute inset-0 w-full h-full object-cover", heroLoaded ? "hero-settle" : "opacity-0")}
+            onLoad={() => setHeroLoaded(true)}
+            onError={(e) => { e.currentTarget.src = DEFAULT_TRIP_PHOTO; }}
+          />
+        </div>
         {/* Bottom gradient — strong, tall fade so the overlaid title is always legible */}
-        <div className="absolute inset-x-0 bottom-0 h-3/4 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.7) 25%, rgba(0,0,0,0.35) 55%, transparent 100%)" }} />
+        <div className="absolute inset-x-0 bottom-0 h-3/4 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.62) 28%, rgba(0,0,0,0.28) 58%, transparent 100%)" }} />
 
         {/* Back button */}
         <button
           onClick={() => navigate("/app/trips")}
-          className="absolute left-4 md:hidden flex items-center gap-1.5 rounded-full px-3 py-1.5 text-white text-sm hover:bg-black/40 transition-colors"
-          style={{ top: "calc(var(--safe-top) + 12px)", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(8px)" }}
+          className="absolute left-4 z-[5] md:hidden flex items-center gap-1.5 rounded-full px-3 py-1.5 text-white text-sm hover:bg-black/40 transition-colors"
+          style={{ top: "calc(var(--safe-top) + 10px)", background: "rgba(0,0,0,0.32)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           My Trips
@@ -685,7 +770,7 @@ export default function TripHome() {
 
         {/* Right side: Share + Settings + Camera + Live */}
         {!builderOpen && (
-          <div className="absolute right-4 flex items-center gap-2" style={{ top: "calc(var(--safe-top) + 12px)" }}>
+          <div className="absolute right-4 z-[5] flex items-center gap-2" style={{ top: "calc(var(--safe-top) + 10px)" }}>
             <LiveIndicator status={connectionStatus} />
             <button
               onClick={() => setShareInviteOpen(true)}
@@ -740,7 +825,7 @@ export default function TripHome() {
         )}
 
         {/* ─── TRIP HEADER (title overlay on hero image) ─── */}
-        <div className="absolute inset-x-0 bottom-0 z-[4] px-6 pb-6 pointer-events-none md:pb-12 md:max-w-[700px] md:mx-auto md:px-8">
+        <div className="hero-title-in absolute inset-x-0 bottom-0 z-[4] px-6 pb-12 pointer-events-none md:max-w-[700px] md:mx-auto md:px-8">
           <p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80">
             {tripPhase.live && (
               <span className="relative flex h-1.5 w-1.5">
@@ -751,7 +836,7 @@ export default function TripHome() {
             {tripPhase.label}
           </p>
           <h1
-            className="text-[28px] lg:text-[32px] font-semibold text-white leading-[1.1]"
+            className="text-[30px] lg:text-[34px] font-semibold text-white leading-[1.08]"
             style={{ letterSpacing: "-0.02em", textShadow: "0 1px 16px rgba(0,0,0,0.35)" }}
           >
             {primaryTripName}
@@ -762,8 +847,9 @@ export default function TripHome() {
       </div>
 
       {/* ─── CONTENT CARD — rounded top, elevated shadow, overlaps hero ─── */}
-      <div className="relative z-[6] flex-1 bg-background md:-mt-6 md:rounded-t-3xl md:shadow-[0_-10px_28px_-14px_rgba(0,0,0,0.28)]">
-        <div className="px-4 pt-5 md:max-w-[700px] md:mx-auto md:px-8">
+      <div className="relative z-[6] flex-1 -mt-7 rounded-t-[28px] bg-background shadow-[0_-12px_30px_-16px_rgba(0,0,0,0.35)]">
+        {/* The trip's blocks rise in one after another as it opens (stagger-in). */}
+        <div className="stagger-in px-4 pt-6 md:max-w-[700px] md:mx-auto md:px-8">
           {/* One quiet line of facts, not a row of bordered chips. The dates
               open the date editor. Every fact carries its own leading dot;
               the row is pulled left by one dot's width and clipped, so a dot

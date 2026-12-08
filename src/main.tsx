@@ -10,6 +10,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { trackEvent } from "@/lib/analytics";
 import { pushError } from "@/lib/errorBuffer";
+import { markBootRendered } from "@/lib/bootSplash";
 
 // Global error listeners - fire-and-forget, never block
 window.addEventListener("unhandledrejection", (event) => {
@@ -52,6 +53,8 @@ window.addEventListener("error", (event) => {
 });
 
 createRoot(document.getElementById("root")!).render(<App />);
+// Fade the opening animation out once React has painted (and no loader is up).
+requestAnimationFrame(() => requestAnimationFrame(markBootRendered));
 
 // Service worker registration - only in production, not in iframes or preview hosts
 if ("serviceWorker" in navigator) {

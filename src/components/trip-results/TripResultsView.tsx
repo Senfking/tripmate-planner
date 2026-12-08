@@ -42,7 +42,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchEurRates } from "@/lib/fetchCrossRates";
 import { cn } from "@/lib/utils";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Props {
   tripId: string;
@@ -441,18 +440,13 @@ export function TripResultsView({ tripId, planId, result, onClose, onRegenerate,
   );
 
   const mapOpen = mapState !== "closed";
-  // Phones: always scroll inside the view, never the document. iOS 26 blurs
-  // whatever scrolls up under the iPhone clock; a still document has nothing
-  // there to blur (same reason as AppLayout's phone shell).
-  const isPhone = useIsMobile();
-  const pinned = mapOpen || isPhone;
+  const pinned = mapOpen;
 
   // When the map panel is open, the layout becomes a constrained split-view
   // and the itinerary column gets its own internal scroll (so the map stays
-  // fixed at the side). On phones it always scrolls inside (see `pinned`).
-  // Otherwise the document itself is the scroller — this lets full-page
-  // screenshot tools and browser features (find-in-page, middle-click
-  // autoscroll) work normally.
+  // fixed at the side). When the map is closed, the document itself is the
+  // scroller — this lets full-page screenshot tools and browser features
+  // (find-in-page, middle-click autoscroll) work normally.
   //
   // Because the view portals into <body> alongside the underlying app shell
   // (sidebar, header, etc.), we hide the rest of <body>'s children while

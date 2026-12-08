@@ -46,12 +46,16 @@ Like Postgres, the harness answers a plain insert of an existing `id` with 409 /
 
 ## Top of the screen (iPhone status bar)
 
-`status-bar.cjs` checks that nothing ever scrolls under the iPhone clock: on every main screen and phone size, the document stays still, the page box scrolls, and the top strip's pixels are one colour that doesn't change after scrolling. It also flags a page wrapper left with a transform, which traps fixed overlays.
+`status-bar.cjs` renders the top of every main screen as an installed iPhone app shows it, with the clock, the Dynamic Island and iOS's own gradient drawn in. It covers both kinds of install: older ones, where the page runs under the clock and iOS tints the top in `theme-color`, and newer ones, where iOS paints a solid bar in the colour of the fixed box at the page's top edge. It runs on four phone sizes, at the top of each screen, part way down and further down.
+
+It fails when anything other than the status bar's own colour is behind the clock (that shows as a band), when the bar newer installs get doesn't match the header, or when the clock lacks contrast. It writes one PNG per case to look at, plus `status-bar.json`.
 
 ```bash
-node scripts/ui-harness/status-bar.cjs ui-shots
-DEVICES="iPhone 16" node scripts/ui-harness/status-bar.cjs ui-shots
+HARNESS_PHOTO=photo.jpg node scripts/ui-harness/status-bar.cjs ui-shots
+DEVICES="iPhone 17 Pro" KINDS=under SCREENS=trips,trip-home node scripts/ui-harness/status-bar.cjs ui-shots
 ```
+
+`openApp` takes `safeArea: { top, bottom }` (sets `env(safe-area-inset-*)` through Chromium's emulation), `standalone: true` (asks Chromium to match `display-mode: standalone`; the bundled Chromium ignores it, so standalone-only CSS such as the bottom-strip fix can only be checked on a phone) and `photo` (or env `HARNESS_PHOTO`): a local image served for every photo URL, since the sandbox can't reach the real ones. A bright sky at the top is the hard case for a white clock.
 
 ## Scanned ticket to itinerary
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -10,28 +10,36 @@ import { FeedbackWidget } from "@/components/FeedbackWidget";
 
 import { BetaBadge } from "@/components/BetaBadge";
 import { useAuth } from "@/contexts/AuthContext";
-import { applyStatusBarColor, statusBarColorFor, STATUS_BAR_TEAL } from "@/lib/statusBar";
-import { APP_SCROLL_ID } from "@/lib/appScroll";
+import {
+  applyPageBackground,
+  getStatusBarHeaderColor,
+  initialThemeColor,
+  setThemeColor,
+  statusBarColorFor,
+  subscribeStatusBarHeader,
+  STATUS_BAR_TEAL,
+} from "@/lib/statusBar";
 
 /**
- * The solid strip at the top of the phone screen, under the iPhone clock.
- *
- * On phones the document never scrolls: AppLayout pins itself to the screen
- * and scrolls `#app-scroll`, which starts below this strip. So nothing ever
- * moves under the clock and iOS 26 has nothing to blur or tint there. The
- * strip is the screen's own light background (white on trip sections, the
- * page grey elsewhere) and 16px tall below the clock, enough to cover the
- * soft edge iOS draws just under the status bar.
- * In old installs that draw under the clock (white clock text), the part
- * behind the clock is teal so the time stays readable.
- * `scripts/ui-harness/status-bar.cjs` checks this on every main screen.
+ * Gives the status bar (behind the iPhone clock) the colour at the top of the
+ * screen: the header that sits there (see useStatusBarHeader), or the route's
+ * own colour. Sets theme-color, which older installs use, and renders the
+ * invisible probe newer installs read (see src/lib/statusBar.ts). The probe is
+ * replaced, not recoloured, when the colour changes: iOS keeps using the last
+ * box it found until that box goes away.
  */
-function TopStrip({ color }: { color: string }) {
-  return (
-    <div aria-hidden className="app-shell-top md:hidden" style={{ backgroundColor: color }}>
-      <div style={{ height: "env(safe-area-inset-top, 0px)", backgroundColor: STATUS_BAR_TEAL }} />
-    </div>
-  );
+function StatusBarColor({ routeColor }: { routeColor: string }) {
+  const headerColor = useSyncExternalStore(subscribeStatusBarHeader, getStatusBarHeaderColor, () => null);
+  const color = headerColor ?? routeColor;
+
+  useEffect(() => {
+    const initial = initialThemeColor();
+    return () => setThemeColor(initial);
+  }, []);
+  useEffect(() => setThemeColor(color), [color]);
+  useEffect(() => applyPageBackground(routeColor), [routeColor]);
+
+  return <div key={color} aria-hidden className="status-bar-probe md:hidden" style={{ backgroundColor: color }} />;
 }
 
 function OfflineBanner() {
@@ -95,18 +103,6 @@ function HeaderAvatar() {
 export function AppLayout() {
   const location = useLocation();
 
-  // Match the strip under the iPhone clock to the top of this screen.
-  // See src/lib/statusBar.ts.
-  const statusBarColor = statusBarColorFor(location.pathname);
-  useEffect(() => applyStatusBarColor(statusBarColor), [statusBarColor]);
-
-  // Phones: pin the document so only #app-scroll moves (see index.css).
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("app-shell");
-    return () => root.classList.remove("app-shell");
-  }, []);
-
   // Hide mobile bottom nav on trip detail pages (was previously handled by routing outside AppLayout)
   const isTripPage = /^\/app\/trips\/[^/]+/.test(location.pathname) && location.pathname !== "/app/trips/new";
 
@@ -114,24 +110,25 @@ export function AppLayout() {
   const globalTabPaths = ["/app/trips", "/app/trips/new", "/trips/new", "/app/decisions", "/app/itinerary", "/app/ideas", "/app/expenses"];
   const hideHeader = globalTabPaths.includes(location.pathname) || location.pathname === "/app/more" || isTripPage;
 
+  // The colour behind the iPhone clock when no header claims it.
+  const routeColor = hideHeader ? statusBarColorFor(location.pathname) : STATUS_BAR_TEAL;
+
   return (
     <SidebarProvider>
-      <div className="app-shell-root flex w-full bg-background md:min-h-dvh">
-        <TopStrip color={statusBarColor} />
+      <div className="flex min-h-dvh w-full bg-background">
+        <StatusBarColor routeColor={routeColor} />
         <AppSidebar />
-        {/* Phones: this box scrolls the page (see src/lib/appScroll.ts).
-            Desktop: display: contents, so the window scrolls as before. */}
-        <div id={APP_SCROLL_ID} className="app-scroll md:contents" style={{ backgroundColor: statusBarColor }}>
         {/* overflow-x-clip, not hidden: "hidden" makes this a scroll container,
             which stops sticky headers below it from sticking. */}
-        <div className="app-column flex flex-1 flex-col min-w-0 overflow-x-clip">
+        <div className="flex flex-1 flex-col min-w-0 overflow-x-clip">
           {/* Desktop top header */}
           <DesktopHeader />
 
           {/* Mobile header - only on non-global-tab pages */}
           {!hideHeader && (
             <header
-              className="sticky top-0 z-40 flex h-[52px] items-center px-4 text-white relative overflow-hidden border-b bg-gradient-primary md:hidden"
+              className="sticky top-0 z-40 flex items-center px-4 text-white relative overflow-hidden border-b bg-gradient-primary md:hidden"
+              style={{ paddingTop: "var(--safe-top)", height: "calc(var(--safe-top) + 52px)" }}
             >
               <div
                 className="absolute inset-0 pointer-events-none"
@@ -159,18 +156,23 @@ export function AppLayout() {
 
           <main className="flex-1 flex flex-col pb-24 md:pb-0">
             <PullToRefresh>
-              <div className="animate-fade-in w-full flex-1 flex flex-col">
+              {/* Switching tabs: the content below the tab header rises in
+                  (index.css .page-in). Trip pages keep one key (they slide in
+                  themselves), so moving between a trip's sections doesn't
+                  remount them. */}
+              <div
+                key={isTripPage ? "trip" : location.pathname}
+                className={`${isTripPage ? "" : "page-in"} w-full flex-1 flex flex-col`}
+              >
                 <Outlet />
               </div>
             </PullToRefresh>
           </main>
         </div>
-        </div>
 
         {!isTripPage && <BottomNav />}
         <InstallPrompt />
         <FeedbackWidget />
-        
       </div>
     </SidebarProvider>
   );

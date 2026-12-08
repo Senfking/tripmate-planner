@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 
 export function BetaBadge() {
@@ -13,7 +14,9 @@ export function BetaBadge() {
         Beta
       </button>
 
-      {open && (
+      {/* In a portal: the badge sits in headers that are their own layer
+          (fixed bars), which would otherwise keep this under the tab bar. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
           {/* Backdrop */}
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
@@ -56,7 +59,8 @@ export function BetaBadge() {
               Got it
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
