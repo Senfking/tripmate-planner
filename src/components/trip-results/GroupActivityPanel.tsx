@@ -1,6 +1,8 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { X, Users, ThumbsUp, ThumbsDown, Flame, HelpCircle, MessageSquare, Send, Trash2, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import { useGooglePlaceDetails } from "@/hooks/useGooglePlaceDetails";
@@ -250,9 +252,14 @@ export function GroupActivityPanel({ planId, result, allDays, onScrollTo, onClos
     if (!user || !generalText.trim()) return;
     const trimmed = generalText.trim().slice(0, 500);
     setGeneralText("");
-    await supabase.from("plan_activity_comments" as any).insert({
+    const { error } = await supabase.from("plan_activity_comments" as any).insert({
       plan_id: planId, activity_key: "trip-general", user_id: user.id, text: trimmed,
     } as any);
+    if (error) {
+      setGeneralText(trimmed);
+      toast.error(friendlyErrorMessage(error, "Couldn't post your comment. Please try again."));
+      return;
+    }
     qc.invalidateQueries({ queryKey: ["all-plan-comments", planId] });
   }, [user, generalText, planId, qc]);
 
@@ -263,14 +270,21 @@ export function GroupActivityPanel({ planId, result, allDays, onScrollTo, onClos
     const activityKey = replyTo;
     setReplyTo(null);
     setExpandedThreads(prev => new Set(prev).add(activityKey));
-    await supabase.from("plan_activity_comments" as any).insert({
+    const { error } = await supabase.from("plan_activity_comments" as any).insert({
       plan_id: planId, activity_key: activityKey, user_id: user.id, text: trimmed,
     } as any);
+    if (error) {
+      setReplyTo(activityKey);
+      setReplyText(trimmed);
+      toast.error(friendlyErrorMessage(error, "Couldn't post your reply. Please try again."));
+      return;
+    }
     qc.invalidateQueries({ queryKey: ["all-plan-comments", planId] });
   }, [user, replyText, replyTo, planId, qc]);
 
   const handleDeleteComment = useCallback(async (id: string) => {
-    await supabase.from("plan_activity_comments" as any).delete().eq("id", id);
+    const { error } = await supabase.from("plan_activity_comments" as any).delete().eq("id", id);
+    if (error) toast.error(friendlyErrorMessage(error, "Couldn't delete the comment. Please try again."));
     qc.invalidateQueries({ queryKey: ["all-plan-comments", planId] });
   }, [qc, planId]);
 

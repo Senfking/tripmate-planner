@@ -41,8 +41,8 @@ export function SharedItemsSection({ tripId }: { tripId: string }) {
       toast.error(`Maximum ${MAX_ITEMS} shared items per trip`);
       return;
     }
-    addItem.mutate(title);
-    setNewTitle("");
+    // Clear the field only once it's saved; a failure keeps the text.
+    addItem.mutate(title, { onSuccess: () => setNewTitle("") });
   };
 
   if (isLoading) return null;

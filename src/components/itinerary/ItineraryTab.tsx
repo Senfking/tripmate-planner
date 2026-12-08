@@ -257,7 +257,7 @@ export function ItineraryTab({ tripId, tripStartDate, myRole, newItemIds }: Prop
           </Button>
           <button
             onClick={() => {
-              setNewDayDate(format(new Date(), "yyyy-MM-dd"));
+              setNewDayDate(tripStartDate ?? format(new Date(), "yyyy-MM-dd"));
               setNewDayFormOpen(true);
             }}
             className="mt-3 text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
@@ -334,29 +334,6 @@ export function ItineraryTab({ tripId, tripStartDate, myRole, newItemIds }: Prop
         </PopoverContent>
       </Popover>
 
-      <ImportItineraryModal
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        tripId={tripId}
-        tripStartDate={tripStartDate ?? null}
-        onAddItem={(data) => addItem.mutate(data)}
-        onBatchAddItems={(items) => batchAddItems.mutateAsync(items)}
-      />
-
-      {newDayDate && (
-        <ItemFormModal
-          open={newDayFormOpen}
-          onOpenChange={setNewDayFormOpen}
-          onSave={(data) => {
-            addItem.mutate(data);
-            setNewDayFormOpen(false);
-            setNewDayDate(null);
-          }}
-          saving={addItem.isPending}
-          dayDate={newDayDate}
-        />
-      )}
-
       {/* Add to Calendar - bottom of page */}
       {items.length > 0 && (
         <Button
@@ -393,6 +370,30 @@ export function ItineraryTab({ tripId, tripStartDate, myRole, newItemIds }: Prop
         </Button>
       )}
         </>
+      )}
+
+      {/* Rendered outside the list so "or add manually" works on an empty itinerary. */}
+      <ImportItineraryModal
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        tripId={tripId}
+        tripStartDate={tripStartDate ?? null}
+        onAddItem={(data) => addItem.mutate(data)}
+        onBatchAddItems={(items) => batchAddItems.mutateAsync(items)}
+      />
+
+      {newDayDate && (
+        <ItemFormModal
+          open={newDayFormOpen}
+          onOpenChange={setNewDayFormOpen}
+          onSave={(data) => {
+            addItem.mutate(data);
+            setNewDayFormOpen(false);
+            setNewDayDate(null);
+          }}
+          saving={addItem.isPending}
+          dayDate={newDayDate}
+        />
       )}
     </div>
   );

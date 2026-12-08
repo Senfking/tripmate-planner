@@ -3,7 +3,7 @@ import { useEffect, lazy, Suspense } from "react";
 import { QueryClient, QueryCache, MutationCache, useQueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -58,6 +58,12 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const GuideGroupTrip = lazy(() => import("./pages/GuideGroupTrip"));
 const Guides = lazy(() => import("./pages/Guides"));
 const GuidePlaceholder = lazy(() => import("./pages/GuidePlaceholder"));
+
+/** Redirect that keeps the query string (e.g. ?initialDestination=Bali). */
+function RedirectWithQuery({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
 
 function PageLoader() {
   return (
@@ -245,7 +251,7 @@ function AppInner() {
               <Route path="/app/admin/templates" element={<AdminTemplates />} />
               <Route element={<AppLayout />}>
                 <Route path="/app/trips" element={<TripList />} />
-                <Route path="/app/trips/new" element={<Navigate to="/trips/new" replace />} />
+                <Route path="/app/trips/new" element={<RedirectWithQuery to="/trips/new" />} />
                 <Route path="/app/trips/:tripId" element={<TripHome />} />
                 <Route path="/app/trips/:tripId/onboarding" element={<TripOnboarding />} />
                 <Route path="/app/trips/:tripId/ai-plan/:planId" element={<AIPlan />} />

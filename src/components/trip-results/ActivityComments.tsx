@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { MessageSquare, Send, Trash2, Lock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -90,18 +92,24 @@ export function ActivityComments({ planId, activityKey, isDraft = false }: Props
     if (!user || !text.trim()) return;
     const trimmed = text.trim().slice(0, 500);
     setText("");
-    await supabase.from("plan_activity_comments" as any).insert({
+    const { error } = await supabase.from("plan_activity_comments" as any).insert({
       plan_id: planId,
       activity_key: activityKey,
       user_id: user.id,
       text: trimmed,
     } as any);
+    if (error) {
+      setText(trimmed);
+      toast.error(friendlyErrorMessage(error, "Couldn't post your comment. Please try again."));
+      return;
+    }
     qc.invalidateQueries({ queryKey });
   }, [user, text, planId, activityKey, qc, queryKey]);
 
   const handleDelete = useCallback(
     async (id: string) => {
-      await supabase.from("plan_activity_comments" as any).delete().eq("id", id);
+      const { error } = await supabase.from("plan_activity_comments" as any).delete().eq("id", id);
+      if (error) toast.error(friendlyErrorMessage(error, "Couldn't delete the comment. Please try again."));
       qc.invalidateQueries({ queryKey });
     },
     [qc, queryKey]

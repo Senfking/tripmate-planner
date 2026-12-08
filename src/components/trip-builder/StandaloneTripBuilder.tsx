@@ -221,10 +221,12 @@ export function StandaloneTripBuilder({ onClose, initialDestination, draftPlanId
     await streaming.start(payload);
   }, [buildPayload, streaming]);
 
-  // Used by retry / regenerate — re-runs the current inputData through streaming.
-  const retryGenerate = useCallback(async () => {
-    if (!inputData) return;
-    const payload = buildPayload(inputData);
+  // Used by retry / regenerate — re-runs the inputData through streaming.
+  // Regenerate passes the edited data, since state hasn't updated yet.
+  const retryGenerate = useCallback(async (override?: PremiumInputData) => {
+    const data = override ?? inputData;
+    if (!data) return;
+    const payload = buildPayload(data);
     setPendingPayload(payload);
     setPhase("generating");
     streaming.reset();
@@ -492,11 +494,10 @@ export function StandaloneTripBuilder({ onClose, initialDestination, draftPlanId
           onRegenerate={(prompt) => {
             setResults(null);
             setSavedPlanId(null);
-            if (prompt && inputData) {
-              setInputData({ ...inputData, freeText: prompt });
-            }
+            const next = prompt && inputData ? { ...inputData, freeText: prompt } : undefined;
+            if (next) setInputData(next);
             setPhase("generating");
-            retryGenerate();
+            retryGenerate(next);
           }}
           onAdjust={() => {
             setResults(null);
@@ -553,7 +554,7 @@ export function StandaloneTripBuilder({ onClose, initialDestination, draftPlanId
             <p className="text-xs text-muted-foreground">{streaming.state.error ?? "Unknown error"}</p>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={onClose} className="flex-1">Close</Button>
-              <Button onClick={retryGenerate} className="flex-1">Try again</Button>
+              <Button onClick={() => retryGenerate()} className="flex-1">Try again</Button>
             </div>
           </div>
         </div>

@@ -907,7 +907,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
         actions={
           <>
             <Button variant="ghost" onClick={() => setLockConfirm(false)}>Cancel</Button>
-            <Button onClick={() => { lockRoute.mutate(); setLockConfirm(false); toast("Route locked 🔒"); }} disabled={lockRoute.isPending}>
+            <Button onClick={() => lockRoute.mutate(undefined, { onSuccess: () => { setLockConfirm(false); toast("Route locked"); } })} disabled={lockRoute.isPending}>
               {lockRoute.isPending ? "Locking…" : "Lock route"}
             </Button>
           </>
@@ -926,7 +926,7 @@ export function WhereWhenSection({ tripId, myRole, isRouteLocked }: Props) {
         actions={
           <>
             <Button variant="ghost" onClick={() => setUnlockConfirm(false)}>Cancel</Button>
-            <Button onClick={() => { unlockRoute.mutate(); setUnlockConfirm(false); toast("Route unlocked - you can now make changes"); }} disabled={unlockRoute.isPending}>
+            <Button onClick={() => unlockRoute.mutate(undefined, { onSuccess: () => { setUnlockConfirm(false); toast("Route unlocked. You can make changes again."); } })} disabled={unlockRoute.isPending}>
               Unlock route
             </Button>
           </>

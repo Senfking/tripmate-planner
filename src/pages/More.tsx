@@ -575,9 +575,13 @@ const More = () => {
   const handleSaveName = async () => {
     if (!user || !nameValue.trim()) return;
     setSavingName(true);
-    await supabase.from("profiles").update({ display_name: nameValue.trim() }).eq("id", user.id);
-    await refreshProfile();
+    const { error } = await supabase.from("profiles").update({ display_name: nameValue.trim() }).eq("id", user.id);
     setSavingName(false);
+    if (error) {
+      showErrorToast(error, "Couldn't save your name");
+      return;
+    }
+    await refreshProfile();
     setEditingName(false);
     toast("Display name updated");
   };
@@ -655,7 +659,8 @@ const More = () => {
       if (error) throw error;
       const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
       const avatarUrl = `${publicUrl}?t=${Date.now()}`;
-      await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
+      const { error: profileError } = await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
+      if (profileError) throw profileError;
       await refreshProfile();
       toast("Profile photo updated");
     } catch (err) {
@@ -665,7 +670,11 @@ const More = () => {
 
   const handleCurrencyChange = async (currency: string) => {
     if (!user) return;
-    await supabase.from("profiles").update({ default_currency: currency }).eq("id", user.id);
+    const { error } = await supabase.from("profiles").update({ default_currency: currency }).eq("id", user.id);
+    if (error) {
+      showErrorToast(error, "Couldn't change your currency");
+      return;
+    }
     await refreshProfile();
     setShowCurrency(false);
     toast(`Default currency set to ${currency}`);
@@ -695,9 +704,15 @@ const More = () => {
 
   const handleNotifToggle = async (key: string, val: boolean) => {
     if (!user || !notifPrefs) return;
+    const previous = notifPrefs;
     const updated = { ...notifPrefs, [key]: val };
     setNotifPrefs(updated as any);
-    await supabase.from("profiles").update({ notification_preferences: updated as any }).eq("id", user.id);
+    const { error } = await supabase.from("profiles").update({ notification_preferences: updated as any }).eq("id", user.id);
+    if (error) {
+      // Put the switch back so it shows what's actually saved.
+      setNotifPrefs(previous);
+      showErrorToast(error, "Couldn't save that setting");
+    }
   };
 
   const handleSignOutAll = async () => {
@@ -729,6 +744,8 @@ const More = () => {
         return;
       }
       toast("Account deleted");
+      // The account is gone; don't leave its session behind on this phone.
+      await signOut().catch(() => {});
       navigate("/ref", { replace: true });
     } catch (err) {
       showErrorToast(err, "Couldn't delete account");
@@ -830,15 +847,10 @@ const More = () => {
           {profile?.display_name && (
             <h1 className="text-xl font-bold text-foreground">{profile.display_name}</h1>
           )}
-          <Badge
-            className={
-              tier === "pro"
-                ? "bg-gradient-to-r from-primary to-secondary text-primary-foreground text-[10px] px-2"
-                : "bg-muted text-muted-foreground text-[10px] px-2"
-            }
-          >
-            {tier === "pro" ? "Pro" : "Free"}
-          </Badge>
+          {/* Plans aren't sold yet: only a Pro account gets a badge. */}
+          {tier === "pro" && (
+            <Badge className="bg-foreground text-background text-[10px] px-2">Pro</Badge>
+          )}
         </div>
 
         {user?.email && (
@@ -1077,29 +1089,6 @@ const More = () => {
           )}
 
           <SettingRow icon={Hash} label="Join a trip" onClick={() => navigate("/join")} />
-        </CardContent>
-      </Card>
-
-      {/* ── SECTION 3: My Plan ── */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {tier === "pro" ? "Pro Plan" : "Free Plan"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {tier === "pro" ? "All features unlocked" : "Basic features included"}
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant={tier === "pro" ? "outline" : "default"}
-              onClick={() => toast("Coming soon! 🚀")}
-            >
-              {tier === "pro" ? "Manage" : "Upgrade to Pro"}
-            </Button>
-          </div>
         </CardContent>
       </Card>
 

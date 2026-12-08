@@ -56,6 +56,10 @@ interface Props {
   onSaveDraft?: () => void;
   onShare?: () => void;
   creatingTrip?: boolean;
+  /** Labels for the standalone action pill, e.g. a template's "Personalize"
+   *  and "Use this trip". A button with no handler is not shown. */
+  regenerateLabel?: string;
+  createLabel?: string;
   onDashboard?: () => void;
   revealMode?: boolean;
   onRevealComplete?: () => void;
@@ -97,7 +101,7 @@ interface Props {
   authGate?: () => void;
 }
 
-export function TripResultsView({ tripId, planId, result, onClose, onRegenerate, onAdjust, standalone, onCreateTrip, onSaveDraft, onShare, creatingTrip, onDashboard, revealMode, onRevealComplete, streaming, streamingDayNumbers, streamingMessage, streamingStatusMessages, streamingStage, streamingCompletedDays, dateMode = "calendar", readOnly = false, authGate }: Props) {
+export function TripResultsView({ tripId, planId, result, onClose, onRegenerate, onAdjust, standalone, onCreateTrip, onSaveDraft, onShare, creatingTrip, regenerateLabel, createLabel, onDashboard, revealMode, onRevealComplete, streaming, streamingDayNumbers, streamingMessage, streamingStatusMessages, streamingStage, streamingCompletedDays, dateMode = "calendar", readOnly = false, authGate }: Props) {
   // When authGate is set, render mutating affordances (so anon users see what's
   // possible) but never actually execute the mutation client-side. Treat
   // authGate as "interactive but intercepted": readOnly stops applying to
@@ -1367,26 +1371,32 @@ export function TripResultsView({ tripId, planId, result, onClose, onRegenerate,
               <button
                 type="button"
                 onClick={() => (gated || readOnly ? onRegenerate() : setEditTripOpen(true))}
-                className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-foreground/80 hover:bg-white/60 transition-colors inline-flex items-center gap-1.5"
+                disabled={!!streaming}
+                className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-foreground/80 hover:bg-white/60 disabled:opacity-50 transition-colors inline-flex items-center gap-1.5"
               >
-                <RefreshCw className="h-3.5 w-3.5" /> Regenerate
+                <RefreshCw className="h-3.5 w-3.5" /> {regenerateLabel ?? "Regenerate"}
               </button>
-              <button
-                type="button"
-                onClick={onSaveDraft}
-                className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-foreground/80 hover:bg-white/60 transition-colors"
-              >
-                Save draft
-              </button>
-              <button
-                type="button"
-                onClick={onCreateTrip}
-                disabled={creatingTrip || !!streaming}
-                title={streaming ? "Available once your trip finishes generating" : undefined}
-                className="h-9 px-4 rounded-full text-[13px] font-semibold bg-[#0D9488] hover:bg-[#0D9488]/90 text-white shadow-md disabled:opacity-60 transition-colors"
-              >
-                {creatingTrip ? "Creating..." : streaming ? "Generating…" : "Create trip"}
-              </button>
+              {onSaveDraft && (
+                <button
+                  type="button"
+                  onClick={onSaveDraft}
+                  disabled={!!streaming}
+                  className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-foreground/80 hover:bg-white/60 disabled:opacity-50 transition-colors"
+                >
+                  Save draft
+                </button>
+              )}
+              {onCreateTrip && (
+                <button
+                  type="button"
+                  onClick={onCreateTrip}
+                  disabled={creatingTrip || !!streaming}
+                  title={streaming ? "Available once your trip finishes generating" : undefined}
+                  className="h-9 px-4 rounded-full text-[13px] font-semibold bg-[#0D9488] hover:bg-[#0D9488]/90 text-white shadow-md disabled:opacity-60 transition-colors"
+                >
+                  {creatingTrip ? "Creating..." : streaming ? "Generating…" : (createLabel ?? "Create trip")}
+                </button>
+              )}
             </>
           ) : (
             <>

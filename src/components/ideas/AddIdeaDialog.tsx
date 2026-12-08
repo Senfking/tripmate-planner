@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
 
 interface Props {
   open: boolean;
@@ -31,8 +33,10 @@ export function AddIdeaDialog({ open, onOpenChange, onSubmit }: Props) {
       await onSubmit(title.trim(), category);
       reset();
       onOpenChange(false);
-    } catch {
+    } catch (err) {
+      // Keep the dialog and the text, and say what happened.
       setBusy(false);
+      toast.error(friendlyErrorMessage(err as Error, "Couldn't add the idea. Please try again."));
     }
   };
 

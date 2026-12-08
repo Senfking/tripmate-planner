@@ -241,29 +241,31 @@ export function TripBuilderFlow({ tripId, onClose, onSuccess, onShare }: Props) 
 
   }, [defaults.budgetLevel]);
 
-  const handleGenerate = useCallback(async () => {
+  // Takes the answers explicitly: "Regenerate" with a change sets new
+  // answers and generates in the same tick, before state has updated.
+  const generateWith = useCallback(async (a: Answers) => {
     setGenerating(true);
     setGenError(null);
 
     try {
       const payload = {
         trip_id: tripId,
-        destination: answers.surpriseMe ? null : answers.destination,
-        surprise_me: answers.surpriseMe,
-        start_date: answers.flexible || !answers.dateRange?.from
+        destination: a.surpriseMe ? null : a.destination,
+        surprise_me: a.surpriseMe,
+        start_date: a.flexible || !a.dateRange?.from
           ? null
-          : format(answers.dateRange.from, "yyyy-MM-dd"),
-        end_date: answers.flexible || !answers.dateRange?.to
+          : format(a.dateRange.from, "yyyy-MM-dd"),
+        end_date: a.flexible || !a.dateRange?.to
           ? null
-          : format(answers.dateRange.to, "yyyy-MM-dd"),
-        flexible: answers.flexible,
-        duration_days: answers.flexible ? answers.flexibleDuration : null,
-        budget_level: answers.budgetLevel,
-        vibes: answers.vibes,
-        pace: answers.pace,
-        dietary: answers.dietary,
-        notes: answers.notes,
-        free_text: answers.freeText,
+          : format(a.dateRange.to, "yyyy-MM-dd"),
+        flexible: a.flexible,
+        duration_days: a.flexible ? a.flexibleDuration : null,
+        budget_level: a.budgetLevel,
+        vibes: a.vibes,
+        pace: a.pace,
+        dietary: a.dietary,
+        notes: a.notes,
+        free_text: a.freeText,
         group_size: defaults.groupSize || 1,
       };
 
@@ -357,7 +359,8 @@ export function TripBuilderFlow({ tripId, onClose, onSuccess, onShare }: Props) 
     } finally {
       setGenerating(false);
     }
-  }, [tripId, answers, defaults.groupSize, onSuccess, onClose]);
+  }, [tripId, defaults.groupSize, onSuccess, onClose]);
+  const handleGenerate = useCallback(() => generateWith(answers), [generateWith, answers]);
 
   const toggleVibe = useCallback((v: string) => {
     setAnswers((prev) => ({
@@ -395,8 +398,9 @@ export function TripBuilderFlow({ tripId, onClose, onSuccess, onShare }: Props) 
           setResults(null);
           setSavedPlanId(null);
           setRevealing(false);
-          if (prompt) setAnswers(prev => ({ ...prev, freeText: prompt, notes: prompt }));
-          handleGenerate();
+          const next = prompt ? { ...answers, freeText: prompt, notes: prompt } : answers;
+          if (prompt) setAnswers(next);
+          generateWith(next);
         }}
         onAdjust={() => {
           // Go back to questionnaire with answers pre-filled (they're already in state)

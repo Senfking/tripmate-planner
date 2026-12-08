@@ -226,7 +226,13 @@ export default function TemplateDetail() {
             planId={null}
             result={template.cached_result}
             onClose={goBack}
-            onRegenerate={() => { /* gated in readOnly */ }}
+            // The plan view covers the page, so its action pill carries the
+            // template's own actions.
+            onRegenerate={handlePersonalize}
+            regenerateLabel="Personalize"
+            onCreateTrip={handleClone}
+            createLabel="Use this trip"
+            creatingTrip={cloning}
             standalone
             dateMode="generic"
             readOnly

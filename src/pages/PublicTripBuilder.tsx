@@ -48,9 +48,16 @@ export default function PublicTripBuilder() {
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).get("blank") === "1";
   });
+  // ?initialDestination=Bali (from "Regenerate" on a trip's plan, or a
+  // destination typed on the trips list) opens the form with it filled in.
+  const [initialDestination] = useState<string | undefined>(() => {
+    if (typeof window === "undefined") return undefined;
+    return new URLSearchParams(window.location.search).get("initialDestination")?.trim() || undefined;
+  });
   const [stepExpanded, setStepExpanded] = useState(() => {
     if (typeof window === "undefined") return false;
-    return new URLSearchParams(window.location.search).get("step") === "1";
+    const params = new URLSearchParams(window.location.search);
+    return params.get("step") === "1" || !!params.get("initialDestination")?.trim();
   });
   const [authPrompt, setAuthPrompt] = useState<string | null>(null);
   const [authPayload, setAuthPayload] = useState<Record<string, unknown> | null>(null);
@@ -193,6 +200,7 @@ export default function PublicTripBuilder() {
               <PremiumTripInput
                 onGenerate={handleInlineGenerate}
                 initialData={undefined}
+                initialDestination={initialDestination}
                 hideHero
                 hideFreeText
                 inline

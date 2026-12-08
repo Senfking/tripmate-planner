@@ -457,6 +457,9 @@ export function Hero({
   function scrollToTemplates() {
     const el = document.getElementById("trip-ideas");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Pages without the ideas rail below the hero (e.g. /trips/new) open
+    // the templates page instead of doing nothing.
+    else navigate("/templates");
   }
 
   return (

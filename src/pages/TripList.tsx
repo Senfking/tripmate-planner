@@ -588,7 +588,12 @@ export default function TripList() {
       const { data, error } = await supabase.rpc("join_by_code", { _code: code });
       if (error) throw error;
       const result = data as any;
-      if (result?.error) throw new Error(result.error);
+      if (result?.error) {
+        // Keep the trip id: "already a member" should open that trip.
+        const err = new Error(result.error) as Error & { trip_id?: string };
+        err.trip_id = result.trip_id;
+        throw err;
+      }
       return result;
     },
     onSuccess: (data: any) => {

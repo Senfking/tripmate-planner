@@ -33,6 +33,8 @@ export function AnonTripGenerator({ prompt, onCancel, onRateLimited }: Props) {
   const navigate = useNavigate();
   const streaming = useStreamingTripGeneration();
   const startedRef = useRef(false);
+  // Bumped by "Try again" so the start effect runs again for the same prompt.
+  const [attempt, setAttempt] = useState(0);
   const navigatedRef = useRef(false);
   const [rateLimitOpen, setRateLimitOpen] = useState(false);
 
@@ -58,7 +60,7 @@ export function AnonTripGenerator({ prompt, onCancel, onRateLimited }: Props) {
       { anon: true },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prompt]);
+  }, [prompt, attempt]);
 
   // 429 -> rate-limit signup modal. If a parent (e.g. PublicLanding) wants
   // to handle this itself by showing the modal over its own blurred page,
@@ -157,6 +159,7 @@ export function AnonTripGenerator({ prompt, onCancel, onRateLimited }: Props) {
         onTryAgain={() => {
           startedRef.current = false;
           streaming.reset();
+          setAttempt((n) => n + 1);
         }}
         onChangeDestination={onCancel}
       />
