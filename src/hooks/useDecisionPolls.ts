@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { trackEvent } from "@/lib/analytics";
 import { isValidTripId } from "@/lib/tripId";
@@ -94,6 +96,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const createPoll = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't create the poll. Please try again.")),
     mutationFn: async (input: { type: string; title: string; options?: string[]; multiSelect?: boolean }) => {
       const { data, error } = await supabase
         .from("polls")
@@ -127,6 +130,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const deleteOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't remove the option. Please try again.")),
     mutationFn: async (optionId: string) => {
       await supabase.from("votes").delete().eq("poll_option_id", optionId);
       const { error } = await supabase.from("poll_options").delete().eq("id", optionId);
@@ -140,6 +144,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const addOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't add the option. Please try again.")),
     mutationFn: async (input: {
       pollId: string;
       label: string;
@@ -225,7 +230,8 @@ export function useDecisionPolls(tripId: string | undefined) {
 
       return { prevMyVotes, prevCounts };
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
+      toast.error(friendlyErrorMessage(err, "Couldn't save your vote. Please try again."));
       // Rollback on error
       if (context?.prevMyVotes !== undefined) {
         qc.setQueryData(["my-poll-votes", tripId, user?.id], context.prevMyVotes);
@@ -242,6 +248,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const lockPoll = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't lock the poll. Please try again.")),
     mutationFn: async (pollId: string) => {
       const { error } = await supabase
         .from("polls")
@@ -256,6 +263,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const deletePoll = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't delete the poll. Please try again.")),
     mutationFn: async (pollId: string) => {
       // Get option IDs to delete votes
       const { data: opts } = await supabase
@@ -279,6 +287,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const updatePollTitle = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't rename the poll. Please try again.")),
     mutationFn: async ({ pollId, title }: { pollId: string; title: string }) => {
       const { error } = await supabase
         .from("polls")
@@ -292,6 +301,7 @@ export function useDecisionPolls(tripId: string | undefined) {
   });
 
   const toggleMultiSelect = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't change the poll setting. Please try again.")),
     mutationFn: async ({ pollId, multiSelect }: { pollId: string; multiSelect: boolean }) => {
       const { error } = await supabase
         .from("polls")

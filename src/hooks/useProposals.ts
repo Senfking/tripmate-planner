@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { trackEvent } from "@/lib/analytics";
 
@@ -205,6 +207,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const reactDest = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't save your vote. Please try again.")),
     mutationFn: async ({ proposalId, value }: { proposalId: string; value: string }) => {
       const { data: existing } = await supabase
         .from("proposal_reactions")
@@ -243,6 +246,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const addDateOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't add the dates. Please try again.")),
     mutationFn: async (input: { proposalId: string; startDate: string; endDate: string }) => {
       const { error } = await supabase.from("proposal_date_options").insert({
         proposal_id: input.proposalId,
@@ -259,6 +263,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const updateDateOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't update the dates. Please try again.")),
     mutationFn: async (input: { dateOptionId: string; startDate: string; endDate: string }) => {
       const { error } = await supabase
         .from("proposal_date_options")
@@ -270,6 +275,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const voteDateOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't save your vote. Please try again.")),
     mutationFn: async ({ dateOptionId, value }: { dateOptionId: string; value: string }) => {
       const { data: existing } = await supabase
         .from("date_option_votes")
@@ -308,6 +314,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const updateProposal = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't save the change. Please try again.")),
     mutationFn: async (input: { proposalId: string; destination?: string; note?: string | null }) => {
       const updates: any = {};
       if (input.destination !== undefined) updates.destination = input.destination;
@@ -325,6 +332,7 @@ export function useProposals(tripId: string | undefined) {
   });
 
   const deleteDateOption = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't remove the dates. Please try again.")),
     mutationFn: async ({ dateOptionId }: { dateOptionId: string }) => {
       const { error } = await supabase
         .from("proposal_date_options")
@@ -365,7 +373,8 @@ export function useProposals(tripId: string | undefined) {
       );
       return { prev };
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
+      toast.error(friendlyErrorMessage(err, "Couldn't delete the suggestion. Please try again."));
       // Roll back on failure
       if (context?.prev) {
         qc.setQueryData(["trip-proposals", tripId], context.prev);

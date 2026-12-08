@@ -101,6 +101,7 @@ export default function AnonItineraryView() {
         result={data.result}
         onClose={() => navigate(`/share/${token}`)}
         onRegenerate={() => navigate("/ref")}
+        regenerateLabel="Plan your own"
         readOnly
         standalone
       />

@@ -223,12 +223,14 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
     navigate(`/app/trips/${tripId}/bookings#visa-entry-section`);
   };
 
+  // Opens the nationality editor directly, not just the More page.
   const goToProfile = () => {
-    navigate("/app/more");
+    navigate("/app/more?edit=nationality");
   };
 
-  const opensFullDetails =
-    status?.kind === "visa-required" || status?.kind === "docs-required" || status?.kind === "ready";
+  // Every state but "checking" opens the full Visa & entry details, so the
+  // "View" pill and "All clear" lead somewhere too.
+  const opensFullDetails = !!status && status.kind !== "loading";
   const handleCardClick = () => {
     if (!hasMyNat) goToProfile();
     else if (opensFullDetails) goToVisa();

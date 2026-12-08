@@ -1,15 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronRight, ChevronDown, PenLine, Plus, Map as MapIcon } from "lucide-react";
+import { ChevronRight, ChevronDown, Plus, Map as MapIcon } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ActivityCard } from "./ActivityCard";
 import { TravelTimeConnector } from "./TravelTimeConnector";
 import { DayReactionSummary } from "./DayReactionSummary";
 import { TripDiscussion } from "./TripDiscussion";
-import { EditDaySheet } from "./EditDaySheet";
 import { AddActivityForm } from "./AddActivityForm";
 import { useGooglePlaceDetails } from "@/hooks/useGooglePlaceDetails";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
 import type { AIDay, AIActivity, AITripResult } from "./useResultsState";
 import type { ActivityCostFormatter } from "./formatActivityCost";
 import { backendActivityPhoto, hasBackendActivityPhoto } from "@/lib/activityPhoto";
@@ -111,7 +109,6 @@ export function DaySection({
   authGate,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [editDayOpen, setEditDayOpen] = useState(false);
   const [addingActivity, setAddingActivity] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -296,14 +293,6 @@ export function DaySection({
                   <MapIcon className="h-3 w-3" /> View day on map
                 </button>
               )}
-              {(!readOnly || authGate) && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); if (authGate) { authGate(); } else { setEditDayOpen(true); } }}
-                  className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-                >
-                  <PenLine className="h-3 w-3" /> Edit day
-                </button>
-              )}
             </div>
 
             {/* Day-level comments — only when trip is saved (draft notice
@@ -404,17 +393,6 @@ export function DaySection({
         )}
       </div>
 
-      {/* Edit Day Sheet */}
-      {editDayOpen && (
-        <EditDaySheet
-          day={day}
-          onApply={(instruction) => {
-            setEditDayOpen(false);
-            toast.info(`Updating Day ${day.day_number}...`);
-          }}
-          onClose={() => setEditDayOpen(false)}
-        />
-      )}
     </>
   );
 }

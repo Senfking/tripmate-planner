@@ -52,6 +52,8 @@ export function AuthTripGenerator({ prompt, payload: payloadProp, onCancel }: Pr
   const { user } = useAuth();
   const streaming = useStreamingTripGeneration();
   const startedRef = useRef(false);
+  // Bumped by "Try again" so the start effect runs again for the same prompt.
+  const [attempt, setAttempt] = useState(0);
   const persistedRef = useRef(false);
   const [persisting, setPersisting] = useState(false);
   const [persistError, setPersistError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function AuthTripGenerator({ prompt, payload: payloadProp, onCancel }: Pr
     startedRef.current = true;
     void streaming.start(payload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prompt]);
+  }, [prompt, attempt]);
 
   // On stream complete: persist draft trip + navigate.
   useEffect(() => {
@@ -162,6 +164,7 @@ export function AuthTripGenerator({ prompt, payload: payloadProp, onCancel }: Pr
           startedRef.current = false;
           persistedRef.current = false;
           streaming.reset();
+          setAttempt((n) => n + 1);
         }}
         onChangeDestination={onCancel}
       />

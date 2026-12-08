@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { differenceInDays, parseISO } from "date-fns";
 import { isValidTripId } from "@/lib/tripId";
@@ -61,6 +63,7 @@ export function useRouteStops(tripId: string | undefined) {
   };
 
   const addStop = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't add the stop. Please try again.")),
     mutationFn: async (input: {
       destination: string;
       start_date: string;
@@ -97,6 +100,7 @@ export function useRouteStops(tripId: string | undefined) {
   });
 
   const updateStopDates = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't update the dates. Please try again.")),
     mutationFn: async (input: {
       id: string;
       start_date: string;
@@ -120,6 +124,7 @@ export function useRouteStops(tripId: string | undefined) {
   });
 
   const updateStop = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't update the stop. Please try again.")),
     mutationFn: async (input: {
       id: string;
       destination?: string;
@@ -152,6 +157,7 @@ export function useRouteStops(tripId: string | undefined) {
   });
 
   const removeStop = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't remove the stop. Please try again.")),
     mutationFn: async ({
       id,
       cleanupDates,
@@ -188,6 +194,7 @@ export function useRouteStops(tripId: string | undefined) {
 
 
   const lockRoute = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't lock the route. Please try again.")),
     mutationFn: async () => {
       const { error } = await supabase
         .from("trips")
@@ -199,6 +206,7 @@ export function useRouteStops(tripId: string | undefined) {
   });
 
   const unlockRoute = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't unlock the route. Please try again.")),
     mutationFn: async () => {
       const { error } = await supabase
         .from("trips")

@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { friendlyErrorMessage } from "@/lib/supabaseErrors";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 
@@ -35,6 +37,7 @@ export function useSharedItems(tripId: string) {
   }, [tripId, qc]);
 
   const addItem = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't add the item. Please try again.")),
     mutationFn: async (title: string) => {
       const { error } = await supabase
         .from("shared_items")
@@ -45,6 +48,7 @@ export function useSharedItems(tripId: string) {
   });
 
   const claimItem = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't claim the item. Please try again.")),
     mutationFn: async (itemId: string) => {
       const { error } = await supabase
         .from("shared_items")
@@ -56,6 +60,7 @@ export function useSharedItems(tripId: string) {
   });
 
   const unclaimItem = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't unclaim the item. Please try again.")),
     mutationFn: async (itemId: string) => {
       const { error } = await supabase
         .from("shared_items")
@@ -67,6 +72,7 @@ export function useSharedItems(tripId: string) {
   });
 
   const deleteItem = useMutation({
+    onError: (err: Error) => toast.error(friendlyErrorMessage(err, "Couldn't delete the item. Please try again.")),
     mutationFn: async (itemId: string) => {
       const { error } = await supabase
         .from("shared_items")
