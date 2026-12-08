@@ -101,7 +101,7 @@ export function DecisionsFlow({
 
   // Where status
   const whereStatus = routeLocked
-    ? { text: "✅ Confirmed", variant: "done" as const }
+    ? { text: "Confirmed", variant: "done" as const }
     : { text: "In progress", variant: "active" as const };
 
   // Prefs status

@@ -124,16 +124,15 @@ export function TripIdeasStrip({ tripId }: Props) {
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="w-full rounded-2xl border border-dashed border-[#0D9488]/40 bg-[#0D9488]/5 px-4 py-5 text-left flex items-center gap-3 hover:bg-[#0D9488]/10 transition-colors"
+          className="w-full rounded-2xl border border-border bg-card px-4 py-3.5 text-left flex items-center gap-3 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.99]"
         >
-          <Sparkles className="h-5 w-5 text-[#0D9488] shrink-0" strokeWidth={1.75} aria-hidden />
           <div className="flex-1 min-w-0">
-            <p className="text-[13px] font-semibold text-foreground">Start the conversation</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[14px] font-medium text-foreground">Start the conversation</p>
+            <p className="text-[12px] text-muted-foreground">
               Share your first idea for this trip
             </p>
           </div>
-          <Plus className="h-4 w-4 text-[#0D9488] shrink-0" />
+          <Plus className="h-[18px] w-[18px] text-[#0D9488] shrink-0" strokeWidth={1.75} />
         </button>
       ) : (
         <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide pl-4 md:pl-0 pb-1">
@@ -148,12 +147,10 @@ export function TripIdeasStrip({ tripId }: Props) {
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="snap-start shrink-0 w-[120px] md:w-[140px] rounded-2xl border border-dashed border-[#0D9488]/40 bg-[#0D9488]/5 flex flex-col items-center justify-center gap-1.5 text-[#0D9488] hover:bg-[#0D9488]/10 transition-colors"
+            className="snap-start shrink-0 w-[120px] md:w-[140px] rounded-2xl border border-border bg-card flex flex-col items-center justify-center gap-1.5 text-foreground/70 transition-transform active:scale-[0.98]"
           >
-            <div className="h-7 w-7 rounded-full bg-[#0D9488]/15 flex items-center justify-center">
-              <Plus className="h-4 w-4" />
-            </div>
-            <span className="text-[11px] font-semibold">Suggest something</span>
+            <Plus className="h-[18px] w-[18px] text-[#0D9488]" strokeWidth={1.75} />
+            <span className="text-[11.5px] font-medium">Suggest something</span>
           </button>
         </div>
       )}

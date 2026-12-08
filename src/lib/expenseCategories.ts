@@ -6,22 +6,23 @@ export type ExpenseCategoryMeta = {
   value: string;
   label: string;
   icon: LucideIcon;
-  /** Colour of the row icon (see RowIcon). */
+  /** Row icon tone (see RowIcon: every tone but teal and amber renders in neutral ink). */
   tone: IconTone;
-  /** Same hue as the icon, for the spending bar and its legend. */
+  /** Colour in the spending bar and its legend. */
   color: string;
 };
 
-// One hue per category, shared by the row icon and the spending bar, so
-// "violet" always means a stay and "orange" always means food.
+// Row icons are one neutral ink; colour lives only in the spending bar.
+// The bar uses a muted palette at similar lightness so it reads as one
+// family (no neon), yet neighbouring categories stay easy to tell apart.
 export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [
-  { value: "food", label: "Food & drink", icon: Utensils, tone: "orange", color: "#F97316" },
-  { value: "accommodation", label: "Stay", icon: Hotel, tone: "violet", color: "#8B5CF6" },
-  { value: "transport", label: "Transport", icon: Car, tone: "sky", color: "#0EA5E9" },
-  { value: "activities", label: "Activities", icon: Ticket, tone: "pink", color: "#EC4899" },
-  { value: "shopping", label: "Shopping", icon: ShoppingBag, tone: "indigo", color: "#6366F1" },
-  { value: "other", label: "Other", icon: Receipt, tone: "slate", color: "#94A3B8" },
-  { value: "settlement", label: "Settlement", icon: ArrowLeftRight, tone: "teal", color: "#14B8A6" },
+  { value: "food", label: "Food & drink", icon: Utensils, tone: "orange", color: "#C98B62" },
+  { value: "accommodation", label: "Stay", icon: Hotel, tone: "violet", color: "#2F6F73" },
+  { value: "transport", label: "Transport", icon: Car, tone: "sky", color: "#6E8FB3" },
+  { value: "activities", label: "Activities", icon: Ticket, tone: "pink", color: "#A982A0" },
+  { value: "shopping", label: "Shopping", icon: ShoppingBag, tone: "indigo", color: "#8E8CB8" },
+  { value: "other", label: "Other", icon: Receipt, tone: "slate", color: "#A8A29E" },
+  { value: "settlement", label: "Settlement", icon: ArrowLeftRight, tone: "teal", color: "#94A3B8" },
 ];
 
 const BY_VALUE = new Map(EXPENSE_CATEGORIES.map((c) => [c.value, c]));

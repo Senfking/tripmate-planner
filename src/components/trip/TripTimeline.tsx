@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format, isSameMonth, startOfDay } from "date-fns";
 import { ChevronRight, Hotel, Plane, Plus, Ticket, Car, Upload } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { StatusChip } from "@/components/ui/StatusChip";
 import { RowIcon, bookingTone } from "@/components/ui/RowIcon";
 import { bookingTitle, parseDate, splitPlace, str } from "@/components/bookings/BookingVisual";
 
@@ -165,12 +165,7 @@ export function TripTimeline({ attachments, loading, onOpenBookings, onAddBookin
                   <span className="flex items-center gap-2">
                     <span className="text-[12px] font-medium text-muted-foreground">{dateRange(item)}</span>
                     {rel && (
-                      <span className={cn(
-                        "rounded-full px-1.5 py-px text-[10px] font-semibold",
-                        rel === "Now" || rel === "Today" ? "bg-[#0D9488] text-white" : rel === "Done" ? "bg-muted text-muted-foreground" : "bg-[#0D9488]/10 text-[#0D9488]",
-                      )}>
-                        {rel}
-                      </span>
+                      <StatusChip tone={rel === "Now" || rel === "Today" ? "accent" : "neutral"}>{rel}</StatusChip>
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-[14.5px] font-medium text-foreground">{item.title}</span>

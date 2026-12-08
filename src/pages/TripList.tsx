@@ -23,6 +23,7 @@ import { TabHeroHeader, type HeroPill } from "@/components/ui/TabHeroHeader";
 import { Hero } from "@/components/hero/Hero";
 import { stashPendingPrompt } from "@/components/hero/usePendingPrompt";
 import { toTitleCase } from "@/lib/titleCase";
+import { StatusChip } from "@/components/ui/StatusChip";
 
 import { RotatingPlaceholder } from "@/components/landing/RotatingPlaceholder";
 import { EmptyTripsHome } from "@/components/trip-builder/EmptyTripsHome";
@@ -120,33 +121,17 @@ function StatusBadge({ info }: { info: ReturnType<typeof getTripStatus> | undefi
   if (!info) return null;
   switch (info.status) {
     case "live":
-      return (
-        <span className="flex items-center gap-1.5 rounded-full bg-red-500/80 backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold text-white">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-          </span>
-          Live
-        </span>
-      );
+      return <StatusChip tone="live" onDark>Live</StatusChip>;
     case "countdown":
       return (
-        <span className="rounded-full bg-white/15 backdrop-blur-md border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-white">
-          {info.daysToGo === 0 ? "Today!" : info.daysToGo === 1 ? "Tomorrow" : `${info.daysToGo}d to go`}
-        </span>
+        <StatusChip onDark>
+          {info.daysToGo === 0 ? "Today" : info.daysToGo === 1 ? "Tomorrow" : `${info.daysToGo} days to go`}
+        </StatusChip>
       );
     case "upcoming":
-      return (
-        <span className="rounded-full bg-white/15 backdrop-blur-md border border-white/20 px-2.5 py-1 text-[11px] font-medium text-white/80">
-          Upcoming
-        </span>
-      );
+      return <StatusChip onDark>Upcoming</StatusChip>;
     case "ended":
-      return (
-        <span className="rounded-full bg-black/30 backdrop-blur-sm px-2.5 py-1 text-[11px] font-medium text-white/60">
-          Ended
-        </span>
-      );
+      return <StatusChip onDark>Ended</StatusChip>;
     default:
       return null;
   }
@@ -1023,9 +1008,7 @@ export default function TripList() {
                   />
 
                   {/* Draft badge - top left */}
-                  <span className="absolute left-2.5 top-2.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                    Draft
-                  </span>
+                  <StatusChip onDark className="absolute left-2.5 top-2.5">Draft</StatusChip>
 
                   {/* Dismiss - top right */}
                   <span

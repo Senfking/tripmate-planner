@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Check,
   Upload,
-  Sparkles,
   Loader2,
   Globe,
   ChevronRight,
@@ -28,6 +27,7 @@ import {
 import { format } from "date-fns";
 import { RowIcon } from "@/components/ui/RowIcon";
 import { cn } from "@/lib/utils";
+import { StatusChip, type ChipTone } from "@/components/ui/StatusChip";
 
 interface Props {
   tripId: string;
@@ -42,10 +42,10 @@ function countryName(iso: string | null | undefined): string | null {
   return match?.name ?? iso.toUpperCase();
 }
 
-const VISA_CHIP: Record<string, { label: string; cls: string }> = {
-  no: { label: "No visa needed", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  yes: { label: "Visa needed", cls: "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" },
-  depends: { label: "Visa depends on your stay", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" },
+const VISA_CHIP: Record<string, { label: string; tone: ChipTone }> = {
+  no: { label: "No visa needed", tone: "positive" },
+  yes: { label: "Visa needed", tone: "critical" },
+  depends: { label: "Visa depends on your stay", tone: "attention" },
 };
 
 export function EntryRequirementsBlock({ tripId, onUploadForRequirement, uploadedNames }: Props) {
@@ -203,28 +203,22 @@ export function EntryRequirementsBlock({ tripId, onUploadForRequirement, uploade
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[14px] font-semibold leading-tight text-foreground">{doc.name}</span>
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-1.5 text-[10px] font-semibold",
-                  doc.mandatory
-                    ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
+            </div>
+            {/* One quiet meta line instead of a row of coloured chips. */}
+            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-medium text-muted-foreground">
+              <span className={doc.mandatory ? "text-amber-700 dark:text-amber-400" : undefined}>
                 {doc.mandatory ? "Required" : "Recommended"}
               </span>
+              <span aria-hidden>·</span>
               {doc.verified ? (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 px-1.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
-                  <BadgeCheck className="h-2.5 w-2.5" />
-                  Official
+                <span className="inline-flex items-center gap-0.5">
+                  <BadgeCheck className="h-3 w-3" strokeWidth={1.75} />
+                  Official source
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  AI-suggested
-                </span>
+                <span>Suggested by AI</span>
               )}
-            </div>
+            </p>
             {doc.description && (
               <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">{doc.description}</p>
             )}
@@ -316,21 +310,13 @@ export function EntryRequirementsBlock({ tripId, onUploadForRequirement, uploade
           {destName ? `Entering ${destName}` : "Entry requirements"}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {visaChip && (
-            <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold", visaChip.cls)}>
-              {data.visa_required === "no" && <Check className="h-3 w-3" />}
-              {visaChip.label}
-            </span>
-          )}
+          {visaChip && <StatusChip tone={visaChip.tone} size="md">{visaChip.label}</StatusChip>}
           {todo.length > 0 ? (
-            <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11.5px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <StatusChip tone="attention" size="md">
               {todo.length === 1 ? "1 thing to do before you go" : `${todo.length} things to do before you go`}
-            </span>
+            </StatusChip>
           ) : required.length > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <Check className="h-3 w-3" />
-              All done
-            </span>
+            <StatusChip tone="positive" size="md">All done</StatusChip>
           ) : null}
         </div>
         {summary && <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">{summary}</p>}
