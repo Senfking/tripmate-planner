@@ -17,6 +17,8 @@ export interface GlobalIdeasResult {
   totalSuggested: number;
   totalPlanned: number;
   trips: TripIdeasSummary[];
+  /** Trips the user is a member of, with or without ideas. */
+  memberTripIds: string[];
 }
 
 export function useGlobalIdeas() {
@@ -36,7 +38,7 @@ export function useGlobalIdeas() {
         .eq("user_id", userId);
 
       if (!memberships?.length) {
-        return { totalSuggested: 0, totalPlanned: 0, trips: [] };
+        return { totalSuggested: 0, totalPlanned: 0, trips: [], memberTripIds: [] };
       }
 
       const tripIds = memberships.map((m) => m.trip_id);
@@ -96,7 +98,7 @@ export function useGlobalIdeas() {
       const totalSuggested = tripSummaries.reduce((s, t) => s + t.suggestedCount, 0);
       const totalPlanned = tripSummaries.reduce((s, t) => s + t.plannedCount, 0);
 
-      return { totalSuggested, totalPlanned, trips: tripSummaries };
+      return { totalSuggested, totalPlanned, trips: tripSummaries, memberTripIds: tripIds };
     },
   });
 }

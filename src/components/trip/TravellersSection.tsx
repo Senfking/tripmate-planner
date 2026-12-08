@@ -5,10 +5,7 @@ import {
   ChevronRight,
   AlertCircle,
   Plus,
-  CheckCircle2,
-  ShieldAlert,
   FileText,
-  Loader2,
 } from "lucide-react";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,6 +20,7 @@ import {
   type EntryRequirementsResult,
 } from "@/hooks/useEntryRequirements";
 import { isPassportDoc } from "@/lib/entryForms";
+import { StatusChip } from "@/components/ui/StatusChip";
 
 interface TravellersSectionProps {
   tripId: string;
@@ -240,57 +238,21 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
   if (!destIso) return null;
 
   const statusPill = (() => {
-    if (!status) {
-      return (
-        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#0D9488]/10 text-[#0D9488] px-2.5 py-1 text-[11px] font-semibold">
-          <Plus className="h-3 w-3" />
-          Add
-        </span>
-      );
-    }
+    if (!status) return <StatusChip tone="accent">Add</StatusChip>;
     switch (status.kind) {
       case "loading":
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground px-2.5 py-1 text-[11px] font-semibold">
-            <Loader2 className="h-3 w-3 animate-spin" />
-            Checking
-          </span>
-        );
+        return <StatusChip>Checking</StatusChip>;
       case "all-clear":
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-[11px] font-semibold">
-            <CheckCircle2 className="h-3 w-3" />
-            All clear
-          </span>
-        );
+        return <StatusChip tone="positive">All clear</StatusChip>;
       case "visa-required":
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-[11px] font-semibold dark:bg-amber-950/40 dark:text-amber-300">
-            <ShieldAlert className="h-3 w-3" />
-            Visa needed
-          </span>
-        );
+        return <StatusChip tone="critical">Visa needed</StatusChip>;
       case "docs-required":
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-[11px] font-semibold dark:bg-amber-950/40 dark:text-amber-300">
-            <FileText className="h-3 w-3" />
-            {status.docCount} to do
-          </span>
-        );
+        return <StatusChip tone="attention">{status.docCount} to do</StatusChip>;
       case "ready":
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-[11px] font-semibold">
-            <CheckCircle2 className="h-3 w-3" />
-            Ready
-          </span>
-        );
+        return <StatusChip tone="positive">Ready</StatusChip>;
       case "unknown":
       default:
-        return (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-muted text-muted-foreground px-2.5 py-1 text-[11px] font-semibold">
-            View
-          </span>
-        );
+        return <StatusChip>View</StatusChip>;
     }
   })();
 
@@ -339,7 +301,7 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
         }
       }}
       id="travellers-section"
-      className={`w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 p-4 transition-all ${isInteractive ? "hover:shadow-md active:opacity-80 cursor-pointer" : "cursor-default"}`}
+      className={`w-full text-left rounded-2xl border border-border bg-card p-4 shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all ${isInteractive ? "active:scale-[0.99] cursor-pointer" : "cursor-default"}`}
     >
       <div className="flex items-center gap-3">
         {/* Route visual: my flag → destination flag */}
@@ -366,13 +328,13 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
       </div>
 
       {status?.kind === "all-clear" && (
-        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
-          <div className="rounded-xl bg-primary/10 px-3 py-2">
-            <p className="text-[11px] font-semibold text-primary">Visa</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
+          <div className="rounded-xl bg-foreground/[0.03] px-3 py-2">
+            <p className="text-[11px] font-medium text-muted-foreground">Visa</p>
             <p className="mt-0.5 text-[12px] text-foreground">Not required</p>
           </div>
-          <div className="rounded-xl bg-muted/50 px-3 py-2">
-            <p className="text-[11px] font-semibold text-muted-foreground">Documents</p>
+          <div className="rounded-xl bg-foreground/[0.03] px-3 py-2">
+            <p className="text-[11px] font-medium text-muted-foreground">Documents</p>
             <p className="mt-0.5 text-[12px] text-foreground">No extra docs</p>
           </div>
           <p className="col-span-2 text-[11.5px] leading-snug text-muted-foreground">
@@ -384,7 +346,7 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
       {/* Required-docs preview — show up to 2 mandatory items inline so the
           user sees exactly what they need without leaving the dashboard. */}
       {(status?.kind === "visa-required" || status?.kind === "docs-required") && pending.length > 0 ? (
-        <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5">
+        <div className="mt-3 pt-3 border-t border-border space-y-1.5">
           {pending
             .slice(0, 2)
             .map((doc) => (
@@ -392,7 +354,7 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
                 key={doc.name}
                 className="flex items-center gap-2 text-[12px] text-foreground/80"
               >
-                <FileText className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" strokeWidth={1.75} />
                 <span className="font-medium truncate">{doc.name}</span>
               </div>
             ))}
@@ -407,7 +369,7 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
       {/* Co-traveller summary — only when there are other members and some
           are missing nationality data. */}
       {hasMyNat && (members?.length ?? 0) > 1 && missingCount > 0 && (
-        <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2 text-[11.5px] text-muted-foreground">
+        <div className="mt-3 pt-3 border-t border-border flex items-center gap-2 text-[11.5px] text-muted-foreground">
           <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
           <span className="flex-1">
             {missingCount} {missingCount === 1 ? "traveller hasn't" : "travellers haven't"} set their nationality

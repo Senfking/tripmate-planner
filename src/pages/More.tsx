@@ -15,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { CurrencyPicker } from "@/components/expenses/CurrencyPicker";
 import { SingleNationalityPicker } from "@/components/profile/SingleNationalityPicker";
 import { countryName } from "@/lib/countries";
@@ -35,7 +34,6 @@ import {
   Coins,
   KeyRound,
   Mail,
-  ChevronsUpDown,
   Copy,
   AlertTriangle,
   Trash2,
@@ -1159,43 +1157,33 @@ const More = () => {
         </CardContent>
       </Card>
 
-      {/* ── SECTION 7: Danger Zone ── */}
-      <Collapsible>
-        <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-destructive hover:bg-destructive/5 transition-colors">
-          <ChevronsUpDown className="h-4 w-4" />
-          Danger Zone
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <Card className="border-destructive/30 mt-2">
-            <CardContent className="p-0 divide-y divide-border">
-              <button
-                onClick={handleSignOutAll}
-                className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground hover:bg-accent/50 transition-colors"
-              >
-                <LogOut className="h-4 w-4 text-muted-foreground" />
-                Sign out all devices
-              </button>
-              <button
-                onClick={openDeleteDrawer}
-                className="flex w-full items-center gap-3 px-4 py-3 text-sm text-destructive hover:bg-destructive/5 transition-colors"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete account
-              </button>
-            </CardContent>
-          </Card>
-        </CollapsibleContent>
-      </Collapsible>
-
-      {/* ── Sign Out button ── */}
-      <Button
-        variant="outline"
-        className="w-full mt-6 mb-2 text-destructive border-destructive/30"
-        onClick={handleSignOut}
-      >
-        <LogOut className="h-4 w-4 mr-2" />
-        Sign out
-      </Button>
+      {/* ── Account: plain rows like iOS Settings. Only "Delete account" is red
+          (and it still asks to confirm). ── */}
+      <Card className="mt-2">
+        <CardContent className="p-0 divide-y divide-border">
+          <button
+            onClick={handleSignOut}
+            className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground transition-colors active:bg-accent/60"
+          >
+            <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+            Sign out
+          </button>
+          <button
+            onClick={handleSignOutAll}
+            className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground transition-colors active:bg-accent/60"
+          >
+            <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+            Sign out of all devices
+          </button>
+          <button
+            onClick={openDeleteDrawer}
+            className="flex w-full items-center gap-3 px-4 py-3 text-sm text-destructive transition-colors active:bg-destructive/5"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+            Delete account
+          </button>
+        </CardContent>
+      </Card>
 
       {/* ── Legal links ── */}
       <div className="flex items-center justify-center gap-3 mt-4 text-xs text-muted-foreground md:hidden">

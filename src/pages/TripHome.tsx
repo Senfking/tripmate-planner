@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2, MapPin, Camera, ImageOff, Move, Upload, Pencil, Share2, Settings, Calendar, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2, MapPin, Camera, ImageOff, Move, Upload, Pencil, Share2, Settings, Sparkles } from "lucide-react";
 import { CoverCropOverlay } from "@/components/trip/CoverCropOverlay";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { ShareInviteModal } from "@/components/ShareInviteModal";
@@ -28,6 +28,7 @@ import { resolvePhoto, DEFAULT_TRIP_PHOTO } from "@/lib/tripPhoto";
 import { useTripCoverUrl } from "@/hooks/useTripCoverUrl";
 import { expectAffectedRows } from "@/lib/safeMutate";
 import { cn } from "@/lib/utils";
+import { StatusChip, type ChipTone } from "@/components/ui/StatusChip";
 import { TripResultsView } from "@/components/trip-results/TripResultsView";
 import type { AITripResult } from "@/components/trip-results/useResultsState";
 import { NameTripModal } from "@/components/trip-builder/NameTripModal";
@@ -72,10 +73,10 @@ function LiveIndicator({ status }: { status: ConnectionStatus }) {
   );
 }
 
-const ATTENDANCE_BADGE: Record<string, { label: string; className: string }> = {
-  going: { label: "✓ You're going", className: "bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/20" },
-  maybe: { label: "~ Maybe", className: "bg-amber-50 text-amber-700 border-amber-200" },
-  not_going: { label: "✗ Can't make it", className: "bg-muted text-muted-foreground border-border" },
+const ATTENDANCE_BADGE: Record<string, { label: string; tone: ChipTone }> = {
+  going: { label: "You're going", tone: "accent" },
+  maybe: { label: "Maybe", tone: "attention" },
+  not_going: { label: "Can't make it", tone: "neutral" },
 };
 
 export default function TripHome() {
@@ -763,31 +764,40 @@ export default function TripHome() {
       {/* ─── CONTENT CARD — rounded top, elevated shadow, overlaps hero ─── */}
       <div className="relative z-[6] flex-1 bg-background md:-mt-6 md:rounded-t-3xl md:shadow-[0_-10px_28px_-14px_rgba(0,0,0,0.28)]">
         <div className="px-4 pt-5 md:max-w-[700px] md:mx-auto md:px-8">
-          <div className="flex flex-wrap items-center gap-2">
-            {numDays !== null && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-2.5 py-1 text-xs font-medium text-foreground">
-                <Clock className="h-3 w-3" />
-                {numDays} {numDays === 1 ? "day" : "days"}
+          {/* One quiet line of facts, not a row of bordered chips. The dates
+              open the date editor. Every fact carries its own leading dot;
+              the row is pulled left by one dot's width and clipped, so a dot
+              that lands at the start of a line (iPhone SE wrap) is hidden. */}
+          <div className="overflow-hidden">
+            <div className="-ml-3 flex flex-wrap items-center gap-y-1 text-[13px] text-muted-foreground">
+              {trip?.destination && (
+                <span className="relative inline-flex items-center gap-1 pl-3 font-medium text-foreground/80">
+                  <span aria-hidden className="absolute left-[3px] font-normal text-foreground/25">·</span>
+                  <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {toTitleCase(trip.destination)}
+                </span>
+              )}
+              <span className="relative inline-flex items-center pl-3">
+                <span aria-hidden className="absolute left-[3px] text-foreground/25">·</span>
+                <button
+                  type="button"
+                  onClick={() => setDateEditorOpen(true)}
+                  aria-label="Edit trip dates"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-md transition-opacity active:opacity-60"
+                >
+                  {trip?.tentative_start_date || trip?.tentative_end_date
+                    ? formatDateRange(trip?.tentative_start_date ?? null, trip?.tentative_end_date ?? null)
+                    : <span className="font-medium text-[#0D9488]">Add dates</span>}
+                  <Pencil className="h-3 w-3 text-muted-foreground/70" strokeWidth={1.75} />
+                </button>
               </span>
-            )}
-            {trip?.destination && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-2.5 py-1 text-xs font-medium text-foreground">
-                <MapPin className="h-3 w-3" />
-                {toTitleCase(trip.destination)}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setDateEditorOpen(true)}
-              aria-label="Edit trip dates"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98]"
-            >
-              <Calendar className="h-3 w-3" />
-              {trip?.tentative_start_date || trip?.tentative_end_date
-                ? formatDateRange(trip?.tentative_start_date ?? null, trip?.tentative_end_date ?? null)
-                : "Add dates"}
-              <Pencil className="h-3 w-3 text-muted-foreground" />
-            </button>
+              {numDays !== null && (
+                <span className="relative inline-flex items-center whitespace-nowrap pl-3 tabular-nums">
+                  <span aria-hidden className="absolute left-[3px] text-foreground/25">·</span>
+                  {numDays} {numDays === 1 ? "day" : "days"}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -818,11 +828,8 @@ export default function TripHome() {
             </button>
 
             {attendanceBadge && (
-              <button
-                onClick={handleOpenOverlay}
-                className={cn("text-[11px] font-medium px-2.5 py-0.5 rounded-full border transition-colors", attendanceBadge.className)}
-              >
-                {attendanceBadge.label}
+              <button onClick={handleOpenOverlay} className="rounded-full transition-opacity active:opacity-60">
+                <StatusChip tone={attendanceBadge.tone}>{attendanceBadge.label}</StatusChip>
               </button>
             )}
           </div>

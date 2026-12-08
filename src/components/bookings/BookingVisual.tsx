@@ -1,6 +1,5 @@
 import { format, isValid, parseISO, differenceInCalendarDays } from "date-fns";
 import { Plane } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type Data = Record<string, unknown> | null;
 
@@ -81,23 +80,10 @@ function FlightVisual({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-function DateBlock({ d, label, tone }: { d: Date; label: string; tone: "amber" | "emerald" }) {
-  return (
-    <div className="w-[3.75rem] shrink-0 overflow-hidden rounded-lg bg-background text-center ring-1 ring-border" data-tone={tone}>
-      <p className="bg-foreground py-0.5 text-[9px] font-semibold uppercase tracking-wider text-background">
-        {format(d, "MMM")}
-      </p>
-      <p className="pt-0.5 text-[18px] font-bold leading-tight text-foreground">{format(d, "d")}</p>
-      <p className="pb-1 text-[9px] font-medium text-muted-foreground">{label} · {format(d, "EEE")}</p>
-    </div>
-  );
-}
-
 function StayVisual({ data, kind }: { data: Record<string, unknown>; kind: "hotel" | "activity" }) {
   const start = parseDate(data.check_in);
   const end = parseDate(data.check_out);
   if (!start) return null;
-  const tone = kind === "hotel" ? "amber" : "emerald";
   const nights = end ? differenceInCalendarDays(end, start) : null;
   const span = nights == null
     ? null
@@ -106,22 +92,42 @@ function StayVisual({ data, kind }: { data: Record<string, unknown>; kind: "hote
     : `${nights + 1} day${nights === 0 ? "" : "s"}`;
   const ref = str(data.booking_reference);
   const price = str(data.total_price);
+  const [inLabel, outLabel] = kind === "hotel" ? ["Check-in", "Check-out"] : ["From", "To"];
+  // Same calm panel as a flight: two big dates with the stay length between,
+  // then price and reference on one line underneath. Fits an iPhone SE.
   return (
-    <div className="mt-2.5 flex items-center gap-2.5">
-      <DateBlock d={start} label={kind === "hotel" ? "In" : "From"} tone={tone} />
-      {end && (
-        <>
-          <div className="flex flex-1 flex-col items-center">
-            <span className="text-[10px] font-semibold text-muted-foreground">{span}</span>
-            <span className="mt-1 h-px w-full bg-border" />
-          </div>
-          <DateBlock d={end} label={kind === "hotel" ? "Out" : "To"} tone={tone} />
-        </>
-      )}
-      <div className="ml-auto flex min-w-0 flex-col items-end gap-1 pl-1">
-        <RefChip value={ref} />
-        {price && <span className="truncate text-[11px] font-semibold text-foreground">{price}</span>}
+    <div className="mt-2.5 rounded-xl bg-muted/45 p-3">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] text-muted-foreground">{inLabel}</p>
+          <p className="mt-1 text-[20px] font-bold leading-none tracking-tight text-foreground">{format(start, "d MMM")}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{format(start, "EEEE")}</p>
+        </div>
+        {end && (
+          <>
+            <div className="relative flex flex-1 items-center px-1">
+              <span className="h-px flex-1 border-t border-dashed border-muted-foreground/30" />
+              {span && (
+                <span className="mx-1.5 whitespace-nowrap rounded-full bg-background px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground ring-1 ring-border">
+                  {span}
+                </span>
+              )}
+              <span className="h-px flex-1 border-t border-dashed border-muted-foreground/30" />
+            </div>
+            <div className="min-w-0 text-right">
+              <p className="text-[11px] text-muted-foreground">{outLabel}</p>
+              <p className="mt-1 text-[20px] font-bold leading-none tracking-tight text-foreground">{format(end, "d MMM")}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{format(end, "EEEE")}</p>
+            </div>
+          </>
+        )}
       </div>
+      {(price || ref) && (
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px]">
+          <span className="truncate font-medium text-foreground">{price ?? ""}</span>
+          <RefChip value={ref} />
+        </div>
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { DesktopFooter } from "@/components/DesktopFooter";
 const Ideas = () => {
   const { data, isLoading, isFetching } = useGlobalIdeas();
   const showSkeleton = isLoading || (!data && isFetching);
-  const { totalSuggested = 0, totalPlanned = 0, trips = [] } = data ?? {};
+  const { totalSuggested = 0, totalPlanned = 0, trips = [], memberTripIds = [] } = data ?? {};
   const hasIdeas = trips.length > 0;
 
   const subtitle = (() => {
@@ -64,11 +64,24 @@ const Ideas = () => {
           <p className="mt-2 max-w-[280px] text-[15px] leading-relaxed text-muted-foreground">
             Save places, restaurants, and activities to your trips and they'll show up here.
           </p>
+          {/* Ideas are added inside a trip (Itinerary → Ideas from your
+              group). Send people with one trip straight there; only people
+              with no trip at all are asked to create one. */}
           <Link
-            to="/app/trips"
+            to={
+              memberTripIds.length === 1
+                ? `/app/trips/${memberTripIds[0]}/itinerary`
+                : memberTripIds.length > 1
+                  ? "/app/trips"
+                  : "/app/trips/new"
+            }
             className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#0D9488] px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:brightness-110 transition"
           >
-            Create your first trip
+            {memberTripIds.length === 1
+              ? "Add an idea to your trip"
+              : memberTripIds.length > 1
+                ? "Pick a trip to add ideas"
+                : "Create your first trip"}
           </Link>
         </div>
       ) : (

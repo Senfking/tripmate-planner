@@ -52,3 +52,6 @@ bun.lockb
 # Used by the prerender-templates workflow to append a "Failed pages"
 # section to the auto-PR description; never commit it.
 /prerender-failed.json
+
+# Screenshots written by the scripts/ui-harness checks on every run
+ui-shots/

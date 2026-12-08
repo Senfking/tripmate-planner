@@ -1,6 +1,6 @@
 import { ChevronDown, Lock } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { StatusChip, type ChipTone } from "@/components/ui/StatusChip";
 
 type StatusVariant = "done" | "active" | "waiting" | "muted";
 
@@ -21,11 +21,11 @@ type Props = {
   children: React.ReactNode;
 };
 
-const variantStyles: Record<StatusVariant, string> = {
-  done: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  active: "bg-primary/10 text-primary border-primary/40",
-  waiting: "bg-muted text-muted-foreground border-border",
-  muted: "bg-muted text-muted-foreground border-border",
+const variantTone: Record<StatusVariant, ChipTone> = {
+  done: "positive",
+  active: "accent",
+  waiting: "neutral",
+  muted: "neutral",
 };
 
 export function StepSection({
@@ -47,8 +47,9 @@ export function StepSection({
   return (
     <div
       className={cn(
-        "rounded-xl border bg-card shadow-sm transition-all duration-200",
-        activeBorder && "border-primary border-[1.5px]",
+        "rounded-2xl border border-border bg-card shadow-[0_1px_8px_rgba(15,23,42,0.05)] transition-all duration-200",
+        // The step in progress gets a hairline of teal, not a thick outline.
+        activeBorder && "ring-1 ring-[#0D9488]/20",
         isLocked && "opacity-70",
         isHighlighted && "animate-highlight-pulse"
       )}
@@ -59,7 +60,7 @@ export function StepSection({
         className="flex items-center gap-3 w-full p-4 text-left"
       >
         {/* Step circle */}
-        <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary text-primary-foreground text-sm font-bold shrink-0">
+        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-[12px] font-semibold tabular-nums text-foreground/70">
           {stepNumber}
         </div>
 
@@ -98,15 +99,7 @@ export function StepSection({
         </div>
 
         {/* Status badge */}
-        <Badge
-          className={cn(
-            "text-[10px] px-2 py-0.5 shrink-0 font-medium",
-            variantStyles[statusVariant]
-          )}
-          variant="outline"
-        >
-          {statusText}
-        </Badge>
+        <StatusChip tone={variantTone[statusVariant]}>{statusText}</StatusChip>
 
         {/* Chevron */}
         <ChevronDown

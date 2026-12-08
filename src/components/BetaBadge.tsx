@@ -8,7 +8,7 @@ export function BetaBadge() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/80 backdrop-blur-sm transition-colors hover:bg-white/20"
+        className="flex h-5 items-center rounded-full bg-white/15 px-2 text-[10.5px] font-medium text-white/85 backdrop-blur-md transition-opacity active:opacity-70"
       >
         Beta
       </button>

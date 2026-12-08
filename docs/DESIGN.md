@@ -24,7 +24,8 @@ Hard UI rules (destructive actions, edit actions, skeleton loading, empty states
 | You owe | `text-amber-600` | Money the user owes. Amber, not red: owing isn't an error, and red means destructive |
 | Warning | `amber-*` | Rare. Prefer a neutral info box with a clear sentence |
 | Destructive | `text-destructive` / red + `Trash2` | Delete, always behind a confirmation |
-| Category hues | sky, violet, orange, pink, indigo, emerald, amber, rose, slate | Only in row icons and the spending bar. One hue per kind of thing (see Row icons) |
+| Icon ink | `text-slate-500` (`dark:text-slate-400`) | Every row icon, whatever its kind (see Row icons) |
+| Spending bar | muted palette in `src/lib/expenseCategories.ts` (deep teal, clay, dusty blue, mauve, lavender, stone) | Only the spending bar and its legend. No neon hues anywhere else |
 
 Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens (`bg-card`, `text-foreground`, `border-border`) rather than raw greys, so they keep working in dark mode.
 
@@ -50,7 +51,9 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Cards and lists: `rounded-2xl`.
   - Inputs and full-width buttons: `rounded-xl`.
   - Chips, pills, avatars and small buttons: `rounded-full`.
-- **Depth:** borders over shadows. A card is `rounded-2xl border border-border bg-card`.
+- **Depth:** borders over shadows. A card is `rounded-2xl border border-border bg-card`; a card that is tapped as a whole may add a soft lift, `shadow-[0_1px_8px_rgba(15,23,42,0.05)]`, and `active:scale-[0.99]`.
+- **Buttons:** the teal gradient (`--gradient-primary`) is one hue, light to dark from top to bottom. Never mix teal with blue or purple in a fill.
+- **No dashed boxes.** An empty slot or "add" tile is a normal card with a teal `Plus`, not a dashed teal outline.
 - **Lists:** one bordered container with `divide-y`, not a separate card per row.
 
 ## Components and patterns
@@ -61,17 +64,23 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Drawers use `max-h-[94dvh]` with an inner `overflow-y-auto`. The CTA goes in a sticky footer with `pb-[calc(env(safe-area-inset-bottom)+1rem)]`.
   - Layers: Drawer, Dialog and Sheet sit at `z-[10000]`/`z-[10001]`, alert dialogs at `z-[10010]`/`z-[10011]`, and floating layers (popover, select, dropdown, tooltip, hover card) at `z-[10050]`, so a menu opened inside a sheet is always on top. Never pass a lower `z-*` to their content: that is how the expense date picker "did nothing".
 - **Date picker:** a chip showing "Today", "Yesterday" or "Wed 9 Dec" with a chevron. On phones, tapping it opens the calendar inline in the sheet (a popover clips on small screens); on desktop, a popover. The calendar header is ‹ December 2026 › and tapping the month opens a month grid with year arrows. Quick chips (Today, Yesterday) sit under it. Choosing a day closes it.
-- **Chips:**
+- **Status chips** (`StatusChip` in `src/components/ui/StatusChip.tsx`): the one style for read-only labels such as "Now", "In 8 days", "1 to do", "No visa needed", "You're going" and "Live".
+  - A quiet grey pill (`bg-foreground/[0.055]`, ink text, `h-[22px]`, or `h-7` with `size="md"`). Status is a small dot in front: teal `accent`, amber `attention`, emerald `positive`, red `critical`, red pulsing `live`. No tone means no dot.
+  - Never a coloured fill, coloured border, coloured text or icon inside a chip, and no emoji. A screen full of chips should read as calm text.
+  - On photos use `onDark`: dark frosted glass (`bg-black/35 backdrop-blur-md`) that stays readable on bright and dark covers.
+  - Booking references keep their monospace `RefChip`.
+- **Facts line:** facts about one thing (place, dates, length) are one line of muted text joined by `·`, not a row of bordered chips. Each fact carries its own dot and the row is clipped so a wrapped line never starts or ends on a dot (see the trip home).
+- **Choice chips:**
   - Single choice uses `role="radio"`. An active chip has a teal fill or ring, and an inactive one is outline.
   - Person chips are `h-10` with an `h-7` avatar, and the name sits in a `leading-none` span so it centres vertically.
 - **Segmented control:** a full-width row with `role="tablist"`. Buttons use `flex-auto whitespace-nowrap` so it never overflows at 320–375px.
 - **Editing an expense:** "Edit" opens the same form used to add it, pre-filled, including who is in the split ("Everyone" / "Only me" / "Only Sam" chips) and the split mode. Opening it never saves anything. Only receipt expenses with line items are edited in place on the card, because their claims live there. The card's split label reads "Only Sam", "Equal" or "Custom amounts".
 - **Summary box:** a short sentence that says what happens, e.g. "Sam owes you 420 AED". Use it instead of warning banners.
 - **Icons:** Lucide only, at `h-3.5 w-3.5` inline and `h-4 w-4` in buttons. A row's leading icon is a row icon.
-- **Row icons** (`RowIcon` in `src/components/ui/RowIcon.tsx`): the bare Lucide icon in its kind's colour (500/600 shade, stroke 1.75). No tile, ring, circle or background behind it. The founder has rejected boxed icons twice.
+- **Row icons** (`RowIcon` in `src/components/ui/RowIcon.tsx`): the bare Lucide icon in one neutral ink (`text-slate-500`, stroke 1.6). No tile, ring, circle or background behind it. The founder has rejected boxed icons twice, and rejected rainbow icons in Dec 2026 ("they make it look cheap").
   - Sizes: `md` (22px in a 28px slot) for card and list rows, `sm` (18px) for compact rows, `lg` (24px). The fixed slot keeps row text aligned.
-  - The hue says what kind of thing it is, the same everywhere: flights and transport **sky**, stays **violet**, food **orange**, activities **pink**, shopping **indigo**, visa and entry **emerald**, insurance **rose**, payments and to-dos **amber**, Junto actions (AI, uploads, getting paid) **teal**, anything else **slate**.
-  - Expense categories carry their `tone` and matching `color` in `src/lib/expenseCategories.ts` ("Other" uses a receipt icon, not "…", which reads as a menu); booking types use `bookingTone()`. The spending bar uses the same colours.
+  - The icon's shape says what kind of thing it is; colour does not. Only two tones keep a colour: `teal` for Junto's own actions (AI, uploads, getting paid) and `amber` for a to-do that needs the user. Every other tone (`sky`, `violet`, …) renders in the neutral ink, so old call sites stay valid.
+  - Expense categories carry a `tone` and a spending-bar `color` in `src/lib/expenseCategories.ts` ("Other" uses a receipt icon, not "…", which reads as a menu); booking types use `bookingTone()`.
   - A count badge sits on the icon's top-right corner (`ring-2 ring-card`).
   - Empty states use the same idea at `h-10 w-10` with stroke 1.5, in teal, above the title. Never a tinted square, gradient tile or circle behind an icon; an icon that was white on a coloured tile takes that tile's colour.
 - **Feedback:** on phones, "Send feedback" lives on More (and error toasts offer "Send to support"). The floating side tab is desktop-only, because on phones it covered content on every screen.
