@@ -17,7 +17,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/settlementCalc";
 import { prepareReceipt, scanErrorMessage, ReceiptFileError } from "@/lib/receiptImage";
 import { cn } from "@/lib/utils";
-import { format, parse } from "date-fns";
+import { format, parse, subDays } from "date-fns";
+import { parseScannedTravel, type ScannedTravel } from "@/lib/scannedTravel";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeScannedLineItems, sumLineItemTotals } from "@/lib/expenseLineItems";
 import { toast } from "sonner";
@@ -105,6 +106,8 @@ interface Props {
     split_type: "equal" | "custom" | "byItem";
     splits: { user_id: string; share_amount: number }[];
     lineItems?: { name: string; quantity: number; unit_price: number | null; total_price: number; is_shared?: boolean }[];
+    /** New expenses from a scanned ticket: saved as bookings after the expense. */
+    travel?: ScannedTravel[];
     itemAssignments?: Record<number, Set<string>>;
     quantityAssignments?: Record<number, Record<string, number>>;
   }) => Promise<void> | void;
@@ -147,6 +150,8 @@ export function ExpenseFormModal({
   const [currency, setCurrency] = useState(settlementCurrency);
   const [category, setCategory] = useState("other");
   const [incurredOn, setIncurredOn] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [dateOpen, setDateOpen] = useState(false);
+  const inlineDateRef = useRef<HTMLDivElement>(null);
   const [payerId, setPayerId] = useState(user?.id || "");
   const [notes, setNotes] = useState("");
   const [itineraryItemId, setItineraryItemId] = useState<string>("none");
@@ -157,6 +162,8 @@ export function ExpenseFormModal({
   const [titleManuallySet, setTitleManuallySet] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scannedLineItems, setScannedLineItems] = useState<LineItem[]>([]);
+  /** Flight legs, stays or events read off a scanned ticket. */
+  const [scannedTravel, setScannedTravel] = useState<ScannedTravel[]>([]);
   const [itemAssignments, setItemAssignments] = useState<Record<number, Set<string>>>({});
   const [quantityAssignments, setQuantityAssignments] = useState<Record<number, Record<string, number>>>({});
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
@@ -171,6 +178,9 @@ export function ExpenseFormModal({
   // Bumped after a successful scan; keys the "just filled" glow on fields.
   const [filledPulse, setFilledPulse] = useState(0);
   const countUpRef = useRef<number | null>(null);
+  // While a scanned amount counts up, the field holds an in-between number:
+  // saving then would store (and split) the wrong amount.
+  const [countingUp, setCountingUp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
@@ -236,6 +246,7 @@ export function ExpenseFormModal({
     setSettlementDismissed(false);
     setTitleManuallySet(false);
     setScannedLineItems([]);
+    setScannedTravel([]);
     setItemAssignments({});
     setQuantityAssignments({});
     setReceiptFile(null);
@@ -322,6 +333,7 @@ export function ExpenseFormModal({
         setItineraryItemId(editingExpense.itinerary_item_id || "none");
         setTitleManuallySet(true);
         setScannedLineItems([]);
+        setScannedTravel([]);
         setItemAssignments({});
         setQuantityAssignments({});
         setReceiptFile(null);
@@ -484,7 +496,7 @@ export function ExpenseFormModal({
   }, [getPreferredPayerId, members.length, open, payerId]);
 
   const hasValidPayer = members.some((member) => member.userId === payerId);
-  const canSubmit = title.trim() && parsedAmount > 0 && hasValidPayer && selectedMembers.size > 0 && customValid;
+  const canSubmit = title.trim() && parsedAmount > 0 && hasValidPayer && selectedMembers.size > 0 && customValid && !countingUp;
 
   // Exactly one person on the split: "X paid, it was for Y" (or a personal expense).
   const soleRecipientId = selectedMembers.size === 1 ? Array.from(selectedMembers)[0] : null;
@@ -525,10 +537,11 @@ export function ExpenseFormModal({
   const countUpAmount = (target: number) => {
     if (countUpRef.current) cancelAnimationFrame(countUpRef.current);
     const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { setAmount(String(target)); return; }
+    if (reduce) { setAmount(String(target)); setCountingUp(false); return; }
     const decimals = Number.isInteger(target) ? 0 : 2;
     const start = performance.now();
     const duration = 700;
+    setCountingUp(true);
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -537,6 +550,7 @@ export function ExpenseFormModal({
         countUpRef.current = requestAnimationFrame(tick);
       } else {
         setAmount(String(target));
+        setCountingUp(false);
         countUpRef.current = null;
       }
     };
@@ -550,6 +564,7 @@ export function ExpenseFormModal({
     setReceiptPreview(null);
     setScanSummary(null);
     setScannedLineItems([]);
+    setScannedTravel([]);
     setItemAssignments({});
     setQuantityAssignments({});
     if (splitMode === "byItem") setSplitMode("equal");
@@ -579,6 +594,7 @@ export function ExpenseFormModal({
     setScanSummary(null);
     setScanError(null);
     setReceiptUnread(false);
+    setScannedTravel([]);
     try {
       const prepared = await prepareReceipt(picked);
       setReceiptFile(prepared.file);
@@ -635,6 +651,8 @@ export function ExpenseFormModal({
         setCategory(data.category);
       }
       if (data.notes) setNotes(data.notes);
+      const travel = parseScannedTravel(data.travel);
+      setScannedTravel(travel);
       // Store line items for "Split by item" mode with normalized totals and shared-cost rollup.
       let itemCount = 0;
       if (Array.isArray(data.line_items) && data.line_items.length > 0) {
@@ -651,7 +669,11 @@ export function ExpenseFormModal({
       }
       setFilledPulse((n) => n + 1);
       setScanSummary(
-        [data.title, itemCount > 0 ? `${itemCount} item${itemCount === 1 ? "" : "s"}` : null]
+        [
+          data.title,
+          itemCount > 0 ? `${itemCount} item${itemCount === 1 ? "" : "s"}` : null,
+          travel.length > 0 ? "goes into Bookings and the itinerary" : null,
+        ]
           .filter(Boolean).join(" · ") || "Details filled in",
       );
       trackEvent("ai_receipt_scan", { success: true, kind: prepared.kind });
@@ -671,6 +693,14 @@ export function ExpenseFormModal({
   useEffect(() => {
     if (!open) setSubmitting(false);
   }, [open]);
+
+  // The phone calendar opens inside the sheet: bring all of it into view.
+  useEffect(() => {
+    if (!open) { setDateOpen(false); return; }
+    if (!dateOpen || !isMobile) return;
+    const t = window.setTimeout(() => inlineDateRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    return () => window.clearTimeout(t);
+  }, [open, dateOpen, isMobile]);
 
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return;
@@ -693,6 +723,7 @@ export function ExpenseFormModal({
         notes: notes.trim() || undefined,
         itinerary_item_id: itineraryItemId === "none" ? null : itineraryItemId,
         receipt_file: isEditing ? undefined : receiptFile,
+        travel: isEditing || scannedTravel.length === 0 ? undefined : scannedTravel,
         split_type: persistedSplitType,
         splits: computedSplits,
         lineItems: splitMode === "byItem" && scannedLineItems.length > 0 ? scannedLineItems : undefined,
@@ -748,6 +779,12 @@ export function ExpenseFormModal({
     el.setSelectionRange(pos, pos);
   }, [amountDisplay]);
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Typing wins over a scanned amount that is still counting up.
+    if (countUpRef.current) {
+      cancelAnimationFrame(countUpRef.current);
+      countUpRef.current = null;
+      setCountingUp(false);
+    }
     let v = e.target.value;
     const caret = e.target.selectionStart ?? v.length;
     // A comma the user just typed is a decimal separator (European keypads);
@@ -776,6 +813,57 @@ export function ExpenseFormModal({
     );
 
   const sectionLabel = "block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const yesterdayStr = format(subDays(new Date(), 1), "yyyy-MM-dd");
+  const dateChipClass = cn(
+    "-my-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted",
+    dateOpen && "border-[#0D9488]/50 bg-[#0D9488]/5",
+    filledPulse > 0 && "rx-field-flash",
+  );
+  const dateChipContent = (
+    <>
+      <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+      {!incurredOn
+        ? "Pick date"
+        : incurredOn === todayStr
+        ? "Today"
+        : incurredOn === yesterdayStr
+        ? "Yesterday"
+        : format(parse(incurredOn, "yyyy-MM-dd", new Date()), "EEE d MMM")}
+      <ChevronDown className={cn("h-3 w-3 text-muted-foreground transition-transform", dateOpen && "rotate-180")} />
+    </>
+  );
+  const datePicker = (
+    <>
+      <Calendar
+        mode="single"
+        selected={incurredOn ? parse(incurredOn, "yyyy-MM-dd", new Date()) : undefined}
+        defaultMonth={incurredOn ? parse(incurredOn, "yyyy-MM-dd", new Date()) : undefined}
+        onSelect={(date) => {
+          if (date) setIncurredOn(format(date, "yyyy-MM-dd"));
+          setDateOpen(false);
+        }}
+        initialFocus={!isMobile}
+        className="pointer-events-auto p-3"
+      />
+      <div className="flex gap-2 border-t border-border px-3 py-2.5">
+        {[
+          { label: "Today", value: todayStr },
+          { label: "Yesterday", value: yesterdayStr },
+        ].map((q) => (
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => { setIncurredOn(q.value); setDateOpen(false); }}
+            className={chip(incurredOn === q.value)}
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 
   const formBody = (
     <div className="space-y-5 px-4 pt-1 pb-4">
@@ -844,34 +932,42 @@ export function ExpenseFormModal({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className={sectionLabel}>Paid by</span>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                key={`date-${filledPulse}`}
-                type="button"
-                className={cn("-my-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted", filledPulse > 0 && "rx-field-flash")}
-                style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}
-                aria-label="Expense date"
-              >
-                <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                {!incurredOn
-                  ? "Pick date"
-                  : incurredOn === format(new Date(), "yyyy-MM-dd")
-                  ? "Today"
-                  : format(parse(incurredOn, "yyyy-MM-dd", new Date()), "EEE d MMM")}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                mode="single"
-                selected={incurredOn ? parse(incurredOn, "yyyy-MM-dd", new Date()) : undefined}
-                onSelect={(date) => date && setIncurredOn(format(date, "yyyy-MM-dd"))}
-                initialFocus
-                className={cn("p-3 pointer-events-auto")}
-              />
-            </PopoverContent>
-          </Popover>
+          {isMobile ? (
+            <button
+              key={`date-${filledPulse}`}
+              type="button"
+              className={dateChipClass}
+              style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}
+              aria-label="Expense date"
+              aria-expanded={dateOpen}
+              onClick={() => setDateOpen((v) => !v)}
+            >
+              {dateChipContent}
+            </button>
+          ) : (
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  key={`date-${filledPulse}`}
+                  type="button"
+                  className={dateChipClass}
+                  style={filledPulse > 0 ? { animationDelay: "240ms" } : undefined}
+                  aria-label="Expense date"
+                >
+                  {dateChipContent}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto rounded-2xl p-0 shadow-xl" align="end" collisionPadding={12}>
+                {datePicker}
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
+        {isMobile && dateOpen && (
+          <div ref={inlineDateRef} className="animate-fade-in overflow-hidden rounded-2xl border border-border bg-white shadow-sm dark:bg-card">
+            {datePicker}
+          </div>
+        )}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Paid by">
           {payerOptions.map((m) => {
             const active = m.userId === payerId;

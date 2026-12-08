@@ -389,7 +389,7 @@ export function DateRangePicker({
   return (
     <Popover open={open} onOpenChange={handleOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-auto p-2 z-[200]" align="start">
+      <PopoverContent className="w-auto p-2" align="start">
         {pickerBody}
       </PopoverContent>
     </Popover>

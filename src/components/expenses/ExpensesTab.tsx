@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { trackEvent } from "@/lib/analytics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useExpenses, ExpenseRow } from "@/hooks/useExpenses";
@@ -21,7 +21,8 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLab
 import { format, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { ShareInviteModal } from "@/components/ShareInviteModal";
-import { ItineraryCrossLinkDrawer } from "./ItineraryCrossLinkDrawer";
+import { createBookingsFromTravel } from "@/lib/scannedTravel";
+import { announceItineraryItems, invalidateItineraryCaches } from "@/lib/bookingItinerary";
 import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/lib/supabaseErrors";
 
@@ -74,11 +75,8 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
   const receiptCameraRef = useRef<HTMLInputElement>(null);
   const receiptFileRef = useRef<HTMLInputElement>(null);
 
-  // Cross-link prompt state for receipt-scanned expenses
-  const [crossLinkData, setCrossLinkData] = useState<{
-    expenseId: string; title: string; date: string; amount: number; currency: string; category: string;
-  } | null>(null);
-  const lastScanWasReceipt = useRef(false);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
 
   // Handle prefill from itinerary cost detection
   useEffect(() => {
@@ -112,7 +110,6 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
     if (!file) return;
     setEditingExpense(null);
     setPendingReceipt(file);
-    lastScanWasReceipt.current = true;
     setFormOpen(true);
   };
 
@@ -901,24 +898,34 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
         editingExpense={editingExpense}
         editingSplits={editingSplits}
         onSave={async (data) => {
-          const isReceiptScan = (lastScanWasReceipt.current || !!pendingReceipt) && !data.id;
-          lastScanWasReceipt.current = false;
-          if (data.id) {
-            const { receipt_file: _unused, ...update } = data;
+          const { travel, ...expense } = data;
+          if (expense.id) {
+            const { receipt_file: _unused, ...update } = expense;
             await updateExpense.mutateAsync(update as Parameters<typeof updateExpense.mutateAsync>[0]);
           } else {
-            const result = await addExpense.mutateAsync({ ...data, trip_id: tripId } as Parameters<typeof addExpense.mutateAsync>[0]);
-            // After a scanned receipt is saved, offer to link it to the
-            // itinerary. Only once it is on the server: the link is a server write.
-            if (isReceiptScan && !result.queued && data.title && data.incurred_on) {
-              setCrossLinkData({
+            const result = await addExpense.mutateAsync({ ...expense, trip_id: tripId } as Parameters<typeof addExpense.mutateAsync>[0]);
+            // A scanned ticket also becomes bookings, which the database puts
+            // in the itinerary on the travel dates (not the day it was paid).
+            // Needs the server, so only once the expense itself is saved there.
+            if (travel?.length && !result.queued && user) {
+              createBookingsFromTravel({
+                tripId,
+                userId: user.id,
                 expenseId: result.id,
-                title: data.title,
-                date: data.incurred_on,
-                amount: data.amount,
-                currency: data.currency,
-                category: data.category,
-              });
+                segments: travel,
+                file: expense.receipt_file ?? null,
+                totalPrice: `${expense.currency} ${expense.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`,
+              })
+                .then((items) => {
+                  qc.invalidateQueries({ queryKey: ["attachments", tripId] });
+                  qc.invalidateQueries({ queryKey: ["expenses", tripId] });
+                  invalidateItineraryCaches(qc, tripId);
+                  trackEvent("expense_scan_bookings", { trip_id: tripId, segments: travel.length, itinerary_items: items.length });
+                  announceItineraryItems(items, { tripId, navigate });
+                })
+                .catch((e) => {
+                  toast.error(friendlyErrorMessage(e, "The expense is saved, but the ticket couldn't be added to Bookings."));
+                });
             }
           }
         }}
@@ -935,19 +942,6 @@ export function ExpensesTab({ tripId, myRole, newItemIds }: Props) {
         />
       )}
 
-      {crossLinkData && (
-        <ItineraryCrossLinkDrawer
-          open={!!crossLinkData}
-          onOpenChange={(open) => { if (!open) setCrossLinkData(null); }}
-          tripId={tripId}
-          expenseId={crossLinkData.expenseId}
-          title={crossLinkData.title}
-          date={crossLinkData.date}
-          amount={crossLinkData.amount}
-          currency={crossLinkData.currency}
-          category={crossLinkData.category}
-        />
-      )}
     </div>
   );
 }

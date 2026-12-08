@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { trackEvent } from "@/lib/analytics";
 import { friendlyErrorMessage } from "@/lib/supabaseErrors";
 import { expectAffectedRows } from "@/lib/safeMutate";
+import { invalidateItineraryCaches } from "@/lib/bookingItinerary";
 
 export type AttachmentRow = {
   id: string;
@@ -63,10 +64,11 @@ export function useAttachments(tripId: string) {
         id: attachmentId,
         trip_id: tripId,
         file_path: storagePath,
-        title: file.name,
-        type: "other",
+        // An upload for an entry requirement arrives named and typed.
+        title: (file as File & { __title?: string }).__title ?? file.name,
+        type: (file as File & { __type?: string }).__type ?? "other",
         created_by: user!.id,
-        is_private: (file as any).__isPrivate ?? false,
+        is_private: (file as File & { __isPrivate?: boolean }).__isPrivate ?? false,
       });
       if (insertError) throw insertError;
 
@@ -169,6 +171,8 @@ export function useAttachments(tripId: string) {
         old?.filter((a) => a.id !== attachment.id)
       );
       qc.invalidateQueries({ queryKey: key });
+      // The booking's itinerary items go with it (database cascade).
+      invalidateItineraryCaches(qc, tripId);
       trackEvent("attachment_deleted", { trip_id: tripId, type: attachment.type }, user?.id);
       toast.success("Deleted");
     },
@@ -239,6 +243,8 @@ export function useAttachments(tripId: string) {
         old?.map((a) => a.id === vars.id ? { ...a, is_private: vars.is_private } : a)
       );
       qc.invalidateQueries({ queryKey: key });
+      // Private bookings leave the shared itinerary; shared ones return to it.
+      invalidateItineraryCaches(qc, tripId);
       toast.success(vars.is_private ? "Set to private" : "Set to shared");
     },
     onError: (e: Error) => toast.error(friendlyErrorMessage(e, "Failed to update privacy")),
@@ -260,12 +266,13 @@ export function useAttachments(tripId: string) {
         old?.map((a) => a.id === vars.id ? { ...a, type: vars.type } : a)
       );
       qc.invalidateQueries({ queryKey: key });
+      invalidateItineraryCaches(qc, tripId);
       toast.success("Category updated");
     },
     onError: (e: Error) => toast.error(friendlyErrorMessage(e, "Failed to update category")),
   });
 
-  const clearLastExtractedId = () => setLastExtractedId(null);
+  const clearLastExtractedId = useCallback(() => setLastExtractedId(null), []);
 
   return { query, uploadFile, addLink, addManual, deleteAttachment, updateNotes, updatePrivacy, updateType, getSignedUrl, extractingIds, fetchingIds, lastExtractedId, clearLastExtractedId };
 }

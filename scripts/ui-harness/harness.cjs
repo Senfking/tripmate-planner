@@ -113,6 +113,8 @@ function matches(row, params) {
  * @param {string} [opts.device] Playwright device name, e.g. "iPhone SE", "iPhone 14"
  * @param {number} [opts.scale]  deviceScaleFactor (2 for screenshots people will see)
  * @param {object} [opts.fixtures] Per-table overrides
+ * @param {object} [opts.profile]  Extra fields on the signed-in profile, e.g. { nationality_iso: "DE" }
+ * @param {object} [opts.functions] Edge function replies by name: JSON, or (body) => JSON. Others answer {}.
  */
 async function openApp(opts = {}) {
   const {
@@ -121,7 +123,7 @@ async function openApp(opts = {}) {
   } = opts;
   const uid = as === "member" ? U2 : U1;
   const fixtures = { ...buildFixtures({ rich, paymentMethods }), ...(opts.fixtures || {}) };
-  fixtures.profiles = { id: uid, display_name: NAMES[uid], avatar_url: null };
+  fixtures.profiles = { id: uid, display_name: NAMES[uid], avatar_url: null, ...(opts.profile || {}) };
 
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 86400 * 30;
@@ -159,6 +161,10 @@ async function openApp(opts = {}) {
       return route.fulfill({ status: 204, body: "" });
     }
     if (p.startsWith("/rest/v1/rpc/")) return route.fulfill({ json: [] });
+    if (p.startsWith("/functions/v1/")) {
+      const fn = (opts.functions || {})[p.split("/")[3]];
+      if (fn) return route.fulfill({ json: typeof fn === "function" ? fn(JSON.parse(req.postData() || "null")) : fn });
+    }
     if (!p.startsWith("/rest/v1/")) return route.fulfill({ json: {} });
 
     const table = p.split("/")[3];

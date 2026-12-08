@@ -59,6 +59,8 @@ Dark mode tokens exist (`.dark` in `src/index.css`). New screens use the tokens 
   - Use a **Drawer** (vaul, `@/components/ui/drawer`) on mobile for forms and actions.
   - Use a Dialog only for short confirmations.
   - Drawers use `max-h-[94dvh]` with an inner `overflow-y-auto`. The CTA goes in a sticky footer with `pb-[calc(env(safe-area-inset-bottom)+1rem)]`.
+  - Layers: Drawer, Dialog and Sheet sit at `z-[10000]`/`z-[10001]`, alert dialogs at `z-[10010]`/`z-[10011]`, and floating layers (popover, select, dropdown, tooltip, hover card) at `z-[10050]`, so a menu opened inside a sheet is always on top. Never pass a lower `z-*` to their content: that is how the expense date picker "did nothing".
+- **Date picker:** a chip showing "Today", "Yesterday" or "Wed 9 Dec" with a chevron. On phones, tapping it opens the calendar inline in the sheet (a popover clips on small screens); on desktop, a popover. The calendar header is ‹ December 2026 › and tapping the month opens a month grid with year arrows. Quick chips (Today, Yesterday) sit under it. Choosing a day closes it.
 - **Chips:**
   - Single choice uses `role="radio"`. An active chip has a teal fill or ring, and an inactive one is outline.
   - Person chips are `h-10` with an `h-7` avatar, and the name sits in a `leading-none` span so it centres vertically.

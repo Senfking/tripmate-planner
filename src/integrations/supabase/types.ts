@@ -1013,6 +1013,8 @@ export type Database = {
           location_text: string | null
           notes: string | null
           sort_order: number
+          source_attachment_id: string | null
+          source_slot: string | null
           start_time: string | null
           status: string
           title: string
@@ -1029,6 +1031,8 @@ export type Database = {
           location_text?: string | null
           notes?: string | null
           sort_order?: number
+          source_attachment_id?: string | null
+          source_slot?: string | null
           start_time?: string | null
           status?: string
           title: string
@@ -1044,6 +1048,8 @@ export type Database = {
           location_text?: string | null
           notes?: string | null
           sort_order?: number
+          source_attachment_id?: string | null
+          source_slot?: string | null
           start_time?: string | null
           status?: string
           title?: string
@@ -1051,6 +1057,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "itinerary_items_source_attachment_id_fkey"
+            columns: ["source_attachment_id"]
+            isOneToOne: false
+            referencedRelation: "attachments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "itinerary_items_trip_id_fkey"
             columns: ["trip_id"]

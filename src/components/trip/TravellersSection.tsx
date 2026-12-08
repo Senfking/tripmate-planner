@@ -18,8 +18,11 @@ import { countryName } from "@/lib/countries";
 import { useTripTravellerPassports } from "@/hooks/useTripTravellerPassports";
 import {
   useEntryRequirements,
+  useEntryReqAcks,
   type EntryRequirementDoc,
+  type EntryRequirementsResult,
 } from "@/hooks/useEntryRequirements";
+import { isPassportDoc } from "@/lib/entryForms";
 
 interface TravellersSectionProps {
   tripId: string;
@@ -37,12 +40,22 @@ function getInitial(name: string | null | undefined) {
   return (name || "?").charAt(0).toUpperCase();
 }
 
-// Documents that represent real user action — exclude "Passport" itself,
-// which the LLM always lists. Mirrors the same logic in EntryRequirementsBlock.
-function actionableDocs(docs: EntryRequirementDoc[]): EntryRequirementDoc[] {
-  return docs.filter(
-    (d) => d.mandatory && !/^passport(\s|$|:)/i.test(d.name.trim()),
-  );
+// Required things to do before travelling: mandatory documents except the
+// passport (everyone has one), plus a pre-arrival form the AI named only in
+// entry_form_required. Mirrors the Visa & entry panel in Bookings.
+function requiredDocs(data: EntryRequirementsResult | undefined): EntryRequirementDoc[] {
+  if (!data) return [];
+  const docs = (data.documents_needed ?? []).filter((d) => d.mandatory && !isPassportDoc(d));
+  const form = data.entry_form_required?.type?.trim();
+  if (form && !docs.some((d) => d.name.toLowerCase().includes(form.toLowerCase()))) {
+    docs.push({ name: form, mandatory: true, url: data.entry_form_required?.url });
+  }
+  return docs;
+}
+
+// "Thailand Digital Arrival Card (TDAC)" → "TDAC", so the subtitle fits.
+function shortDocName(name: string): string {
+  return name.match(/\(([^)]{2,12})\)\s*$/)?.[1] ?? name;
 }
 
 /**
@@ -138,10 +151,39 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
   );
   const missingCount = missingMembers.length;
 
+  // Passing the destination and nationality merges in the verified arrival
+  // card (e.g. Thailand's TDAC), which the AI answer can miss.
   const { data: entryData, isLoading: entryLoading } = useEntryRequirements({
     tripId,
     enabled: canFetchReqs,
+    destinationIso: destIso ?? undefined,
+    nationalities: myNatIso ? [myNatIso] : undefined,
   });
+
+  // What's already sorted: marked Done in Bookings, or uploaded there as a
+  // visa & entry document under the requirement's name.
+  const { data: acks } = useEntryReqAcks(tripId);
+  const { data: uploadedEntryDocs } = useQuery({
+    queryKey: ["entry-uploaded-names", tripId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("attachments")
+        .select("title")
+        .eq("trip_id", tripId)
+        .eq("type", "visa");
+      if (error) throw error;
+      return (data ?? []).map((r) => (r.title ?? "").toLowerCase()).filter(Boolean);
+    },
+    enabled: canFetchReqs,
+  });
+  const { required, pending } = useMemo(() => {
+    const done = new Set([
+      ...(acks ?? []).map((a) => a.requirement_name.toLowerCase()),
+      ...(uploadedEntryDocs ?? []),
+    ]);
+    const req = requiredDocs(entryData);
+    return { required: req, pending: req.filter((d) => !done.has(d.name.toLowerCase())) };
+  }, [entryData, acks, uploadedEntryDocs]);
 
   // Derive a compact status the card can show directly, instead of the
   // generic "View" pill that gives no information.
@@ -149,7 +191,8 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
     | { kind: "loading" }
     | { kind: "all-clear" }
     | { kind: "visa-required"; docCount: number }
-    | { kind: "docs-required"; docCount: number }
+    | { kind: "docs-required"; docCount: number; visaFree: boolean; firstDoc: string }
+    | { kind: "ready"; visaFree: boolean; doneCount: number }
     | { kind: "unknown" };
 
   const status: Status | null = useMemo(() => {
@@ -157,24 +200,24 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
     if (entryLoading) return { kind: "loading" };
     if (!entryData) return { kind: "unknown" };
 
-    const docs = entryData.documents_needed ?? [];
-    const reqDocs = actionableDocs(docs);
-
     const visaState = entryData.visa_required;
-    const needsForm = !!entryData.entry_form_required;
+    const visaFree = visaState === "no";
 
-    if (visaState === "yes" || needsForm) {
-      return { kind: "visa-required", docCount: reqDocs.length };
+    // Everything required is done (visa included, when one is needed).
+    if (required.length > 0 && pending.length === 0) {
+      return { kind: "ready", visaFree, doneCount: required.length };
     }
-    if (visaState === "no" && reqDocs.length === 0) {
-      return { kind: "all-clear" };
+    if (visaState === "yes") {
+      return { kind: "visa-required", docCount: pending.length };
     }
-    if (reqDocs.length > 0) {
-      return { kind: "docs-required", docCount: reqDocs.length };
+    // No visa doesn't mean nothing to do: an arrival card (TDAC and the like)
+    // is still required, so it shows as a to-do.
+    if (pending.length > 0) {
+      return { kind: "docs-required", docCount: pending.length, visaFree, firstDoc: pending[0].name };
     }
-    if (visaState === "no") return { kind: "all-clear" };
+    if (visaFree) return { kind: "all-clear" };
     return { kind: "unknown" };
-  }, [hasMyNat, entryLoading, entryData]);
+  }, [hasMyNat, entryLoading, entryData, required, pending]);
 
   const goToVisa = () => {
     navigate(`/app/trips/${tripId}/bookings#visa-entry-section`);
@@ -184,7 +227,8 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
     navigate("/app/more");
   };
 
-  const opensFullDetails = status?.kind === "visa-required" || status?.kind === "docs-required";
+  const opensFullDetails =
+    status?.kind === "visa-required" || status?.kind === "docs-required" || status?.kind === "ready";
   const handleCardClick = () => {
     if (!hasMyNat) goToProfile();
     else if (opensFullDetails) goToVisa();
@@ -228,7 +272,14 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
         return (
           <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-[11px] font-semibold dark:bg-amber-950/40 dark:text-amber-300">
             <FileText className="h-3 w-3" />
-            {status.docCount} doc{status.docCount === 1 ? "" : "s"}
+            {status.docCount} to do
+          </span>
+        );
+      case "ready":
+        return (
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-[11px] font-semibold">
+            <CheckCircle2 className="h-3 w-3" />
+            Ready
           </span>
         );
       case "unknown":
@@ -252,8 +303,15 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
         return status.docCount > 0
           ? `Visa required · ${status.docCount} document${status.docCount === 1 ? "" : "s"} to prepare`
           : `Visa required for ${myNatName} passport holders`;
-      case "docs-required":
-        return `${status.docCount} required document${status.docCount === 1 ? "" : "s"} to prepare`;
+      case "docs-required": {
+        const first = shortDocName(status.firstDoc);
+        const what = status.docCount > 1 ? `${first} and ${status.docCount - 1} more` : `${first} required`;
+        return status.visaFree ? `No visa needed · ${what}` : what;
+      }
+      case "ready":
+        return status.visaFree
+          ? `No visa needed · ${status.doneCount === 1 ? `${shortDocName(required[0].name)} done` : "everything's done"}`
+          : "Visa and documents done";
       case "unknown":
       default:
         return `Visa & entry rules for ${myNatName} passport holders`;
@@ -323,9 +381,9 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
 
       {/* Required-docs preview — show up to 2 mandatory items inline so the
           user sees exactly what they need without leaving the dashboard. */}
-      {status?.kind === "visa-required" || status?.kind === "docs-required" ? (
+      {(status?.kind === "visa-required" || status?.kind === "docs-required") && pending.length > 0 ? (
         <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5">
-          {actionableDocs(entryData?.documents_needed ?? [])
+          {pending
             .slice(0, 2)
             .map((doc) => (
               <div
@@ -336,9 +394,9 @@ export function TravellersSection({ tripId, myRole: _myRole }: TravellersSection
                 <span className="font-medium truncate">{doc.name}</span>
               </div>
             ))}
-          {(actionableDocs(entryData?.documents_needed ?? []).length ?? 0) > 2 && (
+          {pending.length > 2 && (
             <p className="text-[11.5px] text-muted-foreground pl-5">
-              +{actionableDocs(entryData?.documents_needed ?? []).length - 2} more
+              +{pending.length - 2} more
             </p>
           )}
         </div>

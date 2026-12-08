@@ -282,7 +282,7 @@ export function CurrencyPicker({ value, onChange, disabled, cachedCurrencyCodes 
       <PopoverTrigger asChild>
         {triggerButton}
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-0 z-[9999]" align="start">
+      <PopoverContent className="w-64 p-0" align="start">
         {listContent}
       </PopoverContent>
     </Popover>

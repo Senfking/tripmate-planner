@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useAttachments, type AttachmentRow } from "@/hooks/useAttachments";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { announceItineraryItems, fetchBookingItineraryItems, invalidateItineraryCaches } from "@/lib/bookingItinerary";
 import { supabase } from "@/integrations/supabase/client";
 import { AttachmentCard } from "./AttachmentCard";
 import { ArrivalsSection } from "./ArrivalsSection";
-import { BookingCrossLinkDrawer, extractBookingFields } from "./BookingCrossLinkDrawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,8 +22,8 @@ import { RowIcon } from "@/components/ui/RowIcon";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { EntryRequirementsBlock, useUnhandledMandatoryCount } from "./EntryRequirementsBlock";
-import { useEntryRequirements, useEntryReqAcks } from "@/hooks/useEntryRequirements";
-import { useTripTravellerPassports } from "@/hooks/useTripTravellerPassports";
+import { useMyEntryRequirements } from "@/hooks/useMyEntryRequirements";
+import { isPassportDoc } from "@/lib/entryForms";
 
 const FILTERS: { value: string; label: string; icon?: React.ElementType }[] = [
   { value: "all", label: "All" },
@@ -64,7 +65,7 @@ function sortByOwnership(items: AttachmentRow[], userId: string | undefined) {
 }
 
 export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { query, uploadFile, addManual, deleteAttachment, updateNotes, updatePrivacy, updateType, getSignedUrl, extractingIds, fetchingIds, lastExtractedId, clearLastExtractedId } = useAttachments(tripId);
   const isMobile = useIsMobile();
 
@@ -86,7 +87,6 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
     },
     enabled: !!user,
   });
-  const [crossLinkAttachment, setCrossLinkAttachment] = useState<AttachmentRow | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
   const [manualTitle, setManualTitle] = useState("");
   const [manualType, setManualType] = useState("other");
@@ -104,10 +104,23 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
 
   const ACCEPT_ALL = ".pdf,.jpg,.jpeg,.png,.webp";
 
+  // Set when "Upload" is tapped on an entry requirement: the next picked
+  // file is saved under that requirement's name.
+  const pendingRequirementRef = useRef<string | null>(null);
+
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const requirement = pendingRequirementRef.current;
+    pendingRequirementRef.current = null;
     if (file) {
-      Object.defineProperty(file, "__isPrivate", { value: isPrivate });
+      if (requirement) {
+        // Entry documents carry passport details: private to the uploader.
+        Object.defineProperty(file, "__isPrivate", { value: true });
+        Object.defineProperty(file, "__title", { value: requirement });
+        Object.defineProperty(file, "__type", { value: "visa" });
+      } else {
+        Object.defineProperty(file, "__isPrivate", { value: isPrivate });
+      }
       uploadFile.mutate(file);
     }
     e.target.value = "";
@@ -136,11 +149,12 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
     setShowManualForm(true);
   };
 
-  // Quick action used by AI-suggested entry requirement rows: opens the manual form
-  // pre-filled with the document name and type=visa, so the user can attach a file
-  // through the existing flow.
+  // "Upload" on an entry requirement: pick the file straight away. It is
+  // saved as a private Visa & entry document named after the requirement,
+  // which marks the requirement as handled.
   const openManualFormForRequirement = (requirementName: string) => {
-    openManualForm({ title: requirementName, type: "visa" });
+    pendingRequirementRef.current = requirementName;
+    galleryInputRef.current?.click();
   };
 
   // If the URL points at #visa-entry-section (e.g. tapped from the dashboard
@@ -176,14 +190,19 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
     [allAttachments, user?.id],
   );
 
+  // A booking with dates goes into the itinerary by itself (database
+  // trigger). Once its details are read, say where it landed.
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   useEffect(() => {
-    if (!lastExtractedId || !attachments.length) return;
-    const att = attachments.find((a) => a.id === lastExtractedId);
-    if (att && extractBookingFields(att)) {
-      setCrossLinkAttachment(att);
-    }
+    if (!lastExtractedId) return;
+    const id = lastExtractedId;
     clearLastExtractedId();
-  }, [lastExtractedId, attachments]);
+    invalidateItineraryCaches(qc, tripId);
+    fetchBookingItineraryItems([id])
+      .then((items) => announceItineraryItems(items, { tripId, navigate }))
+      .catch(() => { /* the booking itself saved; the toast is a nicety */ });
+  }, [lastExtractedId, clearLastExtractedId, qc, tripId, navigate]);
 
   const isSearching = search.trim().length > 0;
   const isGroupedView = filter === "all" && !isSearching;
@@ -199,26 +218,11 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
     return set;
   }, [attachments]);
 
-  const { count: unhandledMandatoryCount } = useUnhandledMandatoryCount(tripId, uploadedReqNames);
+  const { count: unhandledMandatoryCount, first: firstPendingDoc } = useUnhandledMandatoryCount(tripId, uploadedReqNames);
 
-  const { data: tripIso } = useQuery({
-    queryKey: ["trip-destination-iso", tripId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("trips").select("destination_country_iso").eq("id", tripId).single();
-      if (error) throw error;
-      return data as { destination_country_iso: string | null };
-    },
-    enabled: !!user,
-  });
-  const { data: passports } = useTripTravellerPassports(tripId);
-  const myPassportCount = (passports ?? []).filter((p) => p.user_id === user?.id).length;
-  const hasProfileNationality = !!profile?.nationality_iso;
-  const entryReqEnabled = (myPassportCount > 0 || hasProfileNationality) && !!tripIso?.destination_country_iso;
-  const { data: entryReqData } = useEntryRequirements({ tripId, enabled: entryReqEnabled });
-  const { data: entryReqAcks } = useEntryReqAcks(tripId);
-  const aiDocCount = entryReqData?.documents_needed?.length ?? 0;
-  const ackCount = entryReqAcks?.length ?? 0;
+  // Entry documents shown in Visa & entry (the passport is in the header).
+  const { query: entryReqQuery } = useMyEntryRequirements(tripId);
+  const entryDocCount = (entryReqQuery.data?.documents_needed ?? []).filter((d) => !isPassportDoc(d)).length;
 
   const filtered = useMemo(() => {
     let list = attachments;
@@ -531,6 +535,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
           <EntryRequirementsBlock
             tripId={tripId}
             onUploadForRequirement={openManualFormForRequirement}
+            uploadedNames={uploadedReqNames}
           />
         </div>
 
@@ -641,9 +646,25 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
     );
   }
 
+  // The banner opens Visa & entry (clearing filters, expanding the section)
+  // and lands on the first thing to do, not just the section heading.
   const scrollToVisa = () => {
-    const el = document.getElementById("visa-entry-section");
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFilter("all");
+    setSearch("");
+    setCollapsedSections((prev) => {
+      if (!prev.has("visa")) return prev;
+      const next = new Set(prev);
+      next.delete("visa");
+      return next;
+    });
+    window.setTimeout(() => {
+      const section = document.getElementById("visa-entry-section");
+      const target = section?.querySelector<HTMLElement>('[data-entry-todo="first"]') ?? section;
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.add("entry-todo-flash");
+      window.setTimeout(() => target.classList.remove("entry-todo-flash"), 1600);
+    }, 80);
   };
 
   // Always-visible visa group when we have AI suggestions to render OR existing attachments.
@@ -656,6 +677,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
       <EntryRequirementsBlock
         tripId={tripId}
         onUploadForRequirement={openManualFormForRequirement}
+        uploadedNames={uploadedReqNames}
       />
       {items.map(renderCard)}
     </div>
@@ -673,11 +695,15 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
           <RowIcon icon={ShieldAlert} tone="amber" />
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-semibold text-foreground">
-              {unhandledMandatoryCount === 1
-                ? "1 required entry document"
-                : `${unhandledMandatoryCount} required entry documents`}
+              {unhandledMandatoryCount === 1 && firstPendingDoc
+                ? `To do: ${firstPendingDoc}`
+                : `${unhandledMandatoryCount} things to do before you travel`}
             </span>
-            <span className="block text-[12px] text-muted-foreground">Not added yet. See what you need to enter.</span>
+            <span className="block text-[12px] text-muted-foreground">
+              {unhandledMandatoryCount === 1
+                ? "Required to enter. See how to do it."
+                : "Required to enter. See what you need."}
+            </span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
         </button>
@@ -686,15 +712,6 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
       {uploadBar}
       {addSheet}
       {manualFormModal}
-
-      {crossLinkAttachment && (
-        <BookingCrossLinkDrawer
-          open={!!crossLinkAttachment}
-          onOpenChange={(open) => { if (!open) setCrossLinkAttachment(null); }}
-          tripId={tripId}
-          attachment={crossLinkAttachment}
-        />
-      )}
 
       {/* Arrivals section */}
       <ArrivalsSection attachments={attachments} tripDestination={tripDestination} />
@@ -758,7 +775,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                 >
                   <span className="text-[15px] font-semibold tracking-tight text-foreground">{section.label}</span>
                   <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
-                    {isVisa ? section.items.length + aiDocCount + ackCount : section.items.length}
+                    {isVisa ? section.items.length + entryDocCount : section.items.length}
                   </span>
                   <div className="flex-1" />
                   <ChevronDown className={cn(
@@ -791,7 +808,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
               {groupedSections.length > 0 && <div className="pt-4" />}
               <div className="flex items-center gap-2 py-1.5 px-0.5">
                 <span className="text-[15px] font-semibold tracking-tight text-foreground">Visa & entry</span>
-                <span className="text-[13px] font-medium tabular-nums text-muted-foreground">{aiDocCount + ackCount}</span>
+                <span className="text-[13px] font-medium tabular-nums text-muted-foreground">{entryDocCount}</span>
               </div>
               {renderVisaGroupBody([])}
             </div>
@@ -807,6 +824,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
               <EntryRequirementsBlock
                 tripId={tripId}
                 onUploadForRequirement={openManualFormForRequirement}
+                uploadedNames={uploadedReqNames}
               />
             </div>
           )}

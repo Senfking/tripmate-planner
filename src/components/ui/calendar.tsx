@@ -6,82 +6,99 @@ import { setMonth, setYear } from "date-fns";
 import { cn } from "@/lib/utils";
 
 const MONTH_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-type PickerStep = "days" | "year" | "month";
+const navButton = cn(
+  "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors",
+  "hover:bg-accent hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30",
+);
 
-function SteppedCaption({ displayMonth }: CaptionProps) {
-  const { goToMonth } = useNavigation();
-  const [step, setStep] = React.useState<PickerStep>("days");
-  const [pendingYear, setPendingYear] = React.useState(displayMonth.getFullYear());
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 7 }, (_, i) => currentYear - 1 + i);
+/**
+ * Month header: ‹ December 2026 ▾ ›. The arrows step a month; tapping the
+ * label opens a month grid with its own year arrows, so any month in any
+ * year is two taps away.
+ */
+function MonthCaption({ displayMonth }: CaptionProps) {
+  const { goToMonth, nextMonth, previousMonth } = useNavigation();
+  const [picking, setPicking] = React.useState(false);
+  const [year, setYearState] = React.useState(displayMonth.getFullYear());
 
   React.useEffect(() => {
-    setPendingYear(displayMonth.getFullYear());
+    setYearState(displayMonth.getFullYear());
   }, [displayMonth]);
 
-  if (step === "year") {
+  if (picking) {
     return (
-      <div className="space-y-2 pb-1">
-        <p className="text-center text-xs font-medium text-muted-foreground">Select year</p>
-        <div className="grid grid-cols-3 gap-1.5 px-1">
-          {years.map((y) => (
-            <button
-              key={y}
-              type="button"
-              onClick={() => { setPendingYear(y); setStep("month"); }}
-              className={cn(
-                "h-9 rounded-lg text-sm font-medium transition-colors",
-                y === displayMonth.getFullYear()
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-accent text-foreground"
-              )}
-            >
-              {y}
-            </button>
-          ))}
+      <div className="pb-1" data-picking="true">
+        <div className="flex items-center justify-between pb-2">
+          <button type="button" aria-label="Previous year" className={navButton} onClick={() => setYearState((y) => y - 1)}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPicking(false)}
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-semibold text-foreground hover:bg-accent"
+          >
+            {year}
+            <ChevronDown className="h-3.5 w-3.5 rotate-180 text-muted-foreground" />
+          </button>
+          <button type="button" aria-label="Next year" className={navButton} onClick={() => setYearState((y) => y + 1)}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
-      </div>
-    );
-  }
-
-  if (step === "month") {
-    return (
-      <div className="space-y-2 pb-1">
-        <p className="text-center text-xs font-medium text-muted-foreground">{pendingYear}</p>
-        <div className="grid grid-cols-3 gap-1.5 px-1">
-          {MONTH_SHORT.map((m, i) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => {
-                goToMonth(setMonth(setYear(displayMonth, pendingYear), i));
-                setStep("days");
-              }}
-              className={cn(
-                "h-9 rounded-lg text-sm font-medium transition-colors",
-                i === displayMonth.getMonth() && pendingYear === displayMonth.getFullYear()
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-accent text-foreground"
-              )}
-            >
-              {m}
-            </button>
-          ))}
+        <div className="grid grid-cols-3 gap-1.5">
+          {MONTH_SHORT.map((m, i) => {
+            const active = i === displayMonth.getMonth() && year === displayMonth.getFullYear();
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  goToMonth(setMonth(setYear(displayMonth, year), i));
+                  setPicking(false);
+                }}
+                className={cn(
+                  "h-11 rounded-xl text-sm font-medium transition-colors",
+                  active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-accent",
+                )}
+              >
+                {m}
+              </button>
+            );
+          })}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex justify-center pt-1 relative items-center">
+    <div className="flex items-center justify-between">
       <button
         type="button"
-        onClick={() => setStep("year")}
-        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-medium hover:bg-accent transition-colors"
+        aria-label="Previous month"
+        className={navButton}
+        disabled={!previousMonth}
+        onClick={() => previousMonth && goToMonth(previousMonth)}
       >
-        {MONTH_SHORT[displayMonth.getMonth()]} {displayMonth.getFullYear()}
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setPicking(true)}
+        aria-label="Choose month and year"
+        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+      >
+        {MONTH_LONG[displayMonth.getMonth()]} {displayMonth.getFullYear()}
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+      </button>
+      <button
+        type="button"
+        aria-label="Next month"
+        className={navButton}
+        disabled={!nextMonth}
+        onClick={() => nextMonth && goToMonth(nextMonth)}
+      >
+        <ChevronRight className="h-4 w-4" />
       </button>
     </div>
   );
@@ -90,13 +107,16 @@ function SteppedCaption({ displayMonth }: CaptionProps) {
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
 function Calendar({ className, classNames, showOutsideDays = true, ...props }: CalendarProps) {
+  // The soft band behind selected days only makes sense for a range.
+  const isRange = props.mode === "range";
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn("p-3 bg-white dark:bg-card rounded-xl", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-        month: "space-y-4",
+        // While the month grid is open, hide the days under it.
+        month: "space-y-4 [&:has([data-picking=true])>table]:hidden",
         caption: "flex justify-center pt-1 relative items-center",
         caption_label: "text-sm font-medium",
         nav: "space-x-1 flex items-center",
@@ -113,11 +133,13 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
         row: "flex w-full mt-2",
         cell: cn(
           "h-9 w-9 text-center text-sm p-0 relative",
-          "[&:has([aria-selected].day-range-end)]:rounded-r-xl",
-          "[&:has([aria-selected].day-outside)]:bg-primary/5",
-          "[&:has([aria-selected])]:bg-primary/10",
-          "first:[&:has([aria-selected])]:rounded-l-xl",
-          "last:[&:has([aria-selected])]:rounded-r-xl",
+          isRange && [
+            "[&:has([aria-selected].day-range-end)]:rounded-r-xl",
+            "[&:has([aria-selected].day-outside)]:bg-primary/5",
+            "[&:has([aria-selected])]:bg-primary/10",
+            "first:[&:has([aria-selected])]:rounded-l-xl",
+            "last:[&:has([aria-selected])]:rounded-r-xl",
+          ],
           "focus-within:relative focus-within:z-20",
         ),
         day: cn(
@@ -142,7 +164,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
         ...classNames,
       }}
       components={{
-        Caption: SteppedCaption,
+        Caption: MonthCaption,
         IconLeft: ({ ..._props }: any) => <ChevronLeft className="h-4 w-4" />,
         IconRight: ({ ..._props }: any) => <ChevronRight className="h-4 w-4" />,
       }}
