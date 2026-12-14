@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { trackEvent } from "@/lib/analytics";
 import { ensureFreshSession, VISIBILITY_BUFFER_SECONDS } from "@/lib/sessionRefresh";
 import { setCurrentUserId } from "@/lib/admin";
+import { clearLocalAuth } from "@/lib/authStorage";
 
 type NotificationPreferences = {
   new_activity: boolean;
@@ -243,13 +244,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user?.id;
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Handled below: the session is dropped on this device either way.
+    }
+    // supabase-js keeps the stored session when the server call fails (no
+    // signal, a 5xx, or an account that was just deleted), and the next
+    // launch then signs the person straight back in. Always remove it here.
+    clearLocalAuth();
+    queryClient.clear();
     if (userId) trackEvent("user_logout", {}, userId);
     setUser(null);
     setSession(null);
     setProfile(null);
     setCurrentUserId(null);
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(() => ({
     user, session, profile, loading, signIn, signUp, signOut, refreshProfile,

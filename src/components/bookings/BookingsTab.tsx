@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { EntryRequirementsBlock, useUnhandledMandatoryCount } from "./EntryRequirementsBlock";
 import { useMyEntryRequirements } from "@/hooks/useMyEntryRequirements";
 import { isPassportDoc } from "@/lib/entryForms";
+import { DATED_TYPES, orderBookings } from "@/lib/bookingOrder";
 
 const FILTERS: { value: string; label: string; icon?: React.ElementType }[] = [
   { value: "all", label: "All" },
@@ -68,6 +69,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
   const { user } = useAuth();
   const { query, uploadFile, addManual, deleteAttachment, updateNotes, updatePrivacy, updateType, getSignedUrl, extractingIds, fetchingIds, lastExtractedId, clearLastExtractedId } = useAttachments(tripId);
   const isMobile = useIsMobile();
+  const [showPast, setShowPast] = useState<Set<string>>(new Set());
 
   // Fetch trip destination for flight direction inference
   const { data: tripDestination } = useQuery({
@@ -251,15 +253,19 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
         );
       });
     }
-    return sortByOwnership(list, user?.id);
+    const { current, past } = orderBookings(list);
+    return [...current, ...past];
   }, [attachments, filter, search, isSearching, user?.id]);
 
   const groupedSections = useMemo(() => {
     if (!isGroupedView) return [];
     return SECTIONS.map((s) => {
       const items = attachments.filter((a) => a.type === s.type);
-      return { ...s, items: sortByOwnership(items, user?.id) };
-    }).filter((s) => s.items.length > 0);
+      if (!DATED_TYPES.has(s.type)) return { ...s, items: sortByOwnership(items, user?.id), past: [] as AttachmentRow[] };
+      // Next one first; finished ones tucked away under "Past".
+      const { current, past } = orderBookings(items);
+      return { ...s, items: current, past };
+    }).filter((s) => s.items.length + s.past.length > 0);
   }, [attachments, isGroupedView, user?.id]);
 
   const handleOpen = async (a: AttachmentRow) => {
@@ -775,7 +781,7 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                 >
                   <span className="text-[15px] font-semibold tracking-tight text-foreground">{section.label}</span>
                   <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
-                    {isVisa ? section.items.length + entryDocCount : section.items.length}
+                    {isVisa ? section.items.length + entryDocCount : section.items.length + section.past.length}
                   </span>
                   <div className="flex-1" />
                   <ChevronDown className={cn(
@@ -793,6 +799,26 @@ export function BookingsTab({ tripId, myRole, newItemIds }: Props) {
                     ) : (
                       <div className="space-y-2 mt-1">
                         {section.items.map(renderCard)}
+                        {section.past.length > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setShowPast((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(section.type)) next.delete(section.type);
+                                else next.add(section.type);
+                                return next;
+                              })}
+                              className="flex w-full items-center gap-1.5 px-1 pt-2 pb-1 text-[13px] font-medium text-muted-foreground"
+                            >
+                              <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", showPast.has(section.type) && "rotate-90")} />
+                              Past ({section.past.length})
+                            </button>
+                            {showPast.has(section.type) && (
+                              <div className="space-y-2 opacity-80">{section.past.map(renderCard)}</div>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

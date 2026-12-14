@@ -85,6 +85,10 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   const [offlineCached, setOfflineCached] = useState(false);
   const [savingOffline, setSavingOffline] = useState(false);
   const isMobile = useIsMobile();
+  // Phones: the "⋯" actions open as a sheet from the bottom (a dropdown got
+  // cut off at the screen edge, and its category submenu with it).
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [pickingType, setPickingType] = useState(false);
 
   useEffect(() => {
     if (!attachment.file_path) return;
@@ -468,58 +472,122 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
                   Open
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+              {isMobile ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    aria-label="More actions"
+                    onClick={(e) => { e.stopPropagation(); setPickingType(false); setActionsOpen(true); }}
+                  >
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                  {(hasFile || hasUrl) && (
-                    <DropdownMenuItem onClick={() => handleDownload()} disabled={savingOffline}>
-                      <Download className="h-4 w-4 mr-2" />
-                      {savingOffline ? "Saving…" : "Download"}
-                    </DropdownMenuItem>
-                  )}
-                  {(isMine || canDelete) && (
-                    <DropdownMenuItem onClick={() => { setEditingNotes(true); setNoteDraft(attachment.notes || ""); }}>
-                      <Pencil className="h-4 w-4 mr-2" />
-                      {attachment.notes ? "Edit notes" : "Add notes"}
-                    </DropdownMenuItem>
-                  )}
-                  {isMine && onTogglePrivacy && (
-                    <DropdownMenuItem onClick={() => onTogglePrivacy(attachment.id, !attachment.is_private)}>
-                      <Lock className="h-4 w-4 mr-2" />
-                      {attachment.is_private ? "Make shared" : "Make private"}
-                    </DropdownMenuItem>
-                  )}
-                  {(isMine || canDelete) && onChangeType && (
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        <RefreshCw className="h-4 w-4 mr-2" />
-                        Change category
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        {ALL_TYPES.filter(t => t.value !== attachment.type).map(t => {
-                          const TIcon = TYPE_ICONS[t.value] || File;
-                          return (
-                            <DropdownMenuItem key={t.value} onClick={() => onChangeType(attachment.id, t.value)}>
-                              <TIcon className="h-4 w-4 mr-2" />
-                              {t.label}
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  )}
-                  {canDelete && (
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmOpen(true)}>
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  <Drawer open={actionsOpen} onOpenChange={(o) => { setActionsOpen(o); if (!o) setPickingType(false); }}>
+                    <DrawerContent onClick={(e) => e.stopPropagation()}>
+                      <DrawerHeader className="text-left">
+                        <DrawerTitle className="truncate text-base">{pickingType ? "Change category" : rawTitle}</DrawerTitle>
+                      </DrawerHeader>
+                      <div
+                        className="max-h-[60vh] overflow-y-auto px-2"
+                        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+                      >
+                        {pickingType ? (
+                          ALL_TYPES.filter((t) => t.value !== attachment.type).map((t) => {
+                            const TIcon = TYPE_ICONS[t.value] || File;
+                            return (
+                              <SheetAction key={t.value} icon={TIcon} onClick={() => { setActionsOpen(false); onChangeType?.(attachment.id, t.value); }}>
+                                {t.label}
+                              </SheetAction>
+                            );
+                          })
+                        ) : (
+                          <>
+                            {(hasFile || hasUrl) && (
+                              <SheetAction icon={Download} disabled={savingOffline} onClick={() => { setActionsOpen(false); handleDownload(); }}>
+                                {savingOffline ? "Saving…" : "Download"}
+                              </SheetAction>
+                            )}
+                            {(isMine || canDelete) && (
+                              <SheetAction icon={Pencil} onClick={() => { setActionsOpen(false); setEditingNotes(true); setNoteDraft(attachment.notes || ""); }}>
+                                {attachment.notes ? "Edit notes" : "Add notes"}
+                              </SheetAction>
+                            )}
+                            {isMine && onTogglePrivacy && (
+                              <SheetAction icon={Lock} onClick={() => { setActionsOpen(false); onTogglePrivacy(attachment.id, !attachment.is_private); }}>
+                                {attachment.is_private ? "Make shared" : "Make private"}
+                              </SheetAction>
+                            )}
+                            {(isMine || canDelete) && onChangeType && (
+                              <SheetAction icon={RefreshCw} onClick={() => setPickingType(true)}>
+                                Change category
+                              </SheetAction>
+                            )}
+                            {canDelete && (
+                              <SheetAction icon={Trash2} destructive onClick={() => { setActionsOpen(false); setConfirmOpen(true); }}>
+                                Delete
+                              </SheetAction>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </DrawerContent>
+                  </Drawer>
+                </>
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                    {(hasFile || hasUrl) && (
+                      <DropdownMenuItem onClick={() => handleDownload()} disabled={savingOffline}>
+                        <Download className="h-4 w-4 mr-2" />
+                        {savingOffline ? "Saving…" : "Download"}
+                      </DropdownMenuItem>
+                    )}
+                    {(isMine || canDelete) && (
+                      <DropdownMenuItem onClick={() => { setEditingNotes(true); setNoteDraft(attachment.notes || ""); }}>
+                        <Pencil className="h-4 w-4 mr-2" />
+                        {attachment.notes ? "Edit notes" : "Add notes"}
+                      </DropdownMenuItem>
+                    )}
+                    {isMine && onTogglePrivacy && (
+                      <DropdownMenuItem onClick={() => onTogglePrivacy(attachment.id, !attachment.is_private)}>
+                        <Lock className="h-4 w-4 mr-2" />
+                        {attachment.is_private ? "Make shared" : "Make private"}
+                      </DropdownMenuItem>
+                    )}
+                    {(isMine || canDelete) && onChangeType && (
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <RefreshCw className="h-4 w-4 mr-2" />
+                          Change category
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          {ALL_TYPES.filter(t => t.value !== attachment.type).map(t => {
+                            const TIcon = TYPE_ICONS[t.value] || File;
+                            return (
+                              <DropdownMenuItem key={t.value} onClick={() => onChangeType(attachment.id, t.value)}>
+                                <TIcon className="h-4 w-4 mr-2" />
+                                {t.label}
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    )}
+                    {canDelete && (
+                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmOpen(true)}>
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
         )}
@@ -530,6 +598,26 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
 }
 
 /* ---------- Helpers ---------- */
+
+function SheetAction({ icon: Icon, children, onClick, destructive, disabled }: {
+  icon: React.ElementType;
+  children: React.ReactNode;
+  onClick: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-[15px] transition-colors active:bg-muted disabled:opacity-50 ${destructive ? "text-destructive" : "text-foreground"}`}
+    >
+      <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+      {children}
+    </button>
+  );
+}
 
 const PLATFORM_NAMES = ["booking.com", "agoda", "expedia", "hotels.com", "airbnb", "trip.com", "hostelworld"];
 function isPlatformName(name: string): boolean {
