@@ -114,6 +114,10 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
   const hasUrl = !!attachment.url;
   const canOpen = hasFile || hasUrl;
   const bannerSrc = attachment.og_image_url || imageUrl;
+  // Someone else's booking with no file or link offers this person nothing.
+  // Hide the "⋯" button then: an empty menu showed as a thin white line.
+  const canEdit = isMine || canDelete;
+  const hasActions = canOpen || canEdit;
 
   useEffect(() => {
     if (!attachment.og_image_url && isImageFile && attachment.file_path && getSignedUrl) {
@@ -465,6 +469,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
             </div>
 
             {/* Overflow action bar */}
+            {(canOpen || hasActions) && (
             <div className="flex items-center gap-2 pt-1">
               {canOpen && (
                 <Button variant="outline" size="sm" className="flex-1 h-8 text-xs gap-1.5" onClick={handleOpen}>
@@ -472,7 +477,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
                   Open
                 </Button>
               )}
-              {isMobile ? (
+              {!hasActions ? null : isMobile ? (
                 <>
                   <Button
                     variant="outline"
@@ -589,6 +594,7 @@ export function AttachmentCard({ attachment, canDelete, isMine, isExtracting, is
                 </DropdownMenu>
               )}
             </div>
+            )}
           </div>
         )}
       </div>
