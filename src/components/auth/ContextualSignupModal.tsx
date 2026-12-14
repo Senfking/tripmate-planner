@@ -151,7 +151,11 @@ function SignupBody({ trigger, onClose, fallbackRedirect }: { trigger: SignupTri
     setGoogleLoading(true);
     if (isSignup) persistAdultConsent();
     const callback = `${window.location.origin}/auth/callback?redirect=${encodeURIComponent("/trips/new?claim=1")}`;
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: callback });
+    const result = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: callback,
+      // Always show Google's account chooser, so a signed-out user can pick another account.
+      extraParams: { prompt: "select_account" },
+    });
     setGoogleLoading(false);
     if (result.error) {
       const normalized = mapAuthError(result.error);

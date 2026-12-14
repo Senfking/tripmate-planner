@@ -714,14 +714,20 @@ const More = () => {
     }
   };
 
+  // After signing out, reload the app on the sign-in page rather than
+  // navigating inside it: that also resets the sign-in library's memory, so
+  // nothing can quietly restore the old session.
+  const leaveSignedOut = () => window.location.replace("/ref");
+
   const handleSignOutAll = async () => {
-    await supabase.auth.signOut({ scope: "global" });
-    navigate("/ref", { replace: true });
+    await supabase.auth.signOut({ scope: "global" }).catch(() => {});
+    await signOut().catch(() => {});
+    leaveSignedOut();
   };
 
   const handleSignOut = async () => {
-    await signOut();
-    navigate("/ref", { replace: true });
+    await signOut().catch(() => {});
+    leaveSignedOut();
   };
 
   const handleDeleteAccount = async () => {
@@ -745,7 +751,7 @@ const More = () => {
       toast("Account deleted");
       // The account is gone; don't leave its session behind on this phone.
       await signOut().catch(() => {});
-      navigate("/ref", { replace: true });
+      leaveSignedOut();
     } catch (err) {
       showErrorToast(err, "Couldn't delete account");
       setDeleting(false);

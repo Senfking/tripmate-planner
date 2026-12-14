@@ -365,6 +365,8 @@ export default function ReferralLanding() {
     const callbackUrl = `${window.location.origin}/auth/callback${redirectAfterAuth ? `?redirect=${encodeURIComponent(redirectAfterAuth)}` : ""}`;
     const { error: err } = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: callbackUrl,
+      // Always show Google's account chooser, so a signed-out user can pick another account.
+      extraParams: { prompt: "select_account" },
     });
     setGoogleLoading(false);
     if (err) {
